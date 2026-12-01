@@ -24,6 +24,7 @@ import {
     Message02Icon
 } from "hugeicons-react";
 import { resendEmail } from "@/lib/auth";
+import { useCart } from "@/context/CartContext";
 import { Container } from './Container';
 
 // Shared Avatar component
@@ -70,6 +71,7 @@ export const CloseIcon = () => (
 
 export default function Navbar() {
     const { data: session } = useSession();
+    const { openCart } = useCart();
     const [isOffcanvasOpen, setIsOffcanvasOpen] = useState(false);
     const [resendStatus, setResendStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
 
@@ -195,13 +197,14 @@ export default function Navbar() {
                                     >
                                         <Search01Icon size={24} strokeWidth={1.7} />
                                     </button>
-                                    <Link
-                                        href="/cart"
+                                    <button
+                                        type="button"
+                                        onClick={openCart}
                                         aria-label="Shopping cart"
                                         className="flex w-fit items-center justify-center text-black transition-opacity hover:opacity-60"
                                     >
                                         <ShoppingCart02Icon size={24} strokeWidth={1.7} />
-                                    </Link>
+                                    </button>
                                     <Link
                                         href="/notifications"
                                         aria-label="Notifications"
