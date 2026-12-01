@@ -150,7 +150,18 @@ export const mergeGuestCart = async (
     localStorage.setItem(storageKey, JSON.stringify(targetItems));
   }
 
-  return replaceEscrowCart(token, targetItems);
+  try {
+    return await replaceEscrowCart(token, targetItems);
+  } catch (error) {
+    if (
+      error instanceof EscrowApiError &&
+      error.status === 400 &&
+      error.message === "You cannot purchase your own product."
+    ) {
+      localStorage.removeItem(storageKey);
+    }
+    throw error;
+  }
 };
 
 export const clearGuestCartMerge = (accountKey: string) => {
