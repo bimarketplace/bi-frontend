@@ -11,11 +11,14 @@ const CartFloat = () => {
   const pathname = usePathname();
   const { itemCount } = useCart();
 
-  // Show only on vendor related pages
-  const isVendorPage = pathname?.includes('/vendors');
+  const isMarketplacePage =
+    pathname === "/" ||
+    pathname === "/vendors" ||
+    pathname?.startsWith("/vendors/") ||
+    pathname === "/categories" ||
+    /^\/products\/\d+$/.test(pathname || "");
   
-  // Show only if there are items in the cart
-  if (!isVendorPage || itemCount === 0) return null;
+  if (!isMarketplacePage || itemCount === 0) return null;
 
   return (
     <>

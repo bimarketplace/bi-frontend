@@ -320,7 +320,7 @@ ${formData.notes ? `- Notes: ${formData.notes}` : ''}
                 >
                   <ArrowLeft01Icon size={20} />
                 </button>
-                <h3 className="text-xl font-bold text-gray-900">Delivery details</h3>
+                <h3 className="text-xl font-bold text-gray-900">WhatsApp order details</h3>
               </div>
               <div className="space-y-4">
                 <div className="space-y-1.5 text-left">
@@ -386,7 +386,7 @@ ${formData.notes ? `- Notes: ${formData.notes}` : ''}
                 onClick={handleWhatsAppCheckout}
                 className="min-h-[52px] w-full rounded-full border border-black bg-[#008000] text-sm font-semibold text-white shadow-[0_3px_0_#000] transition-transform active:translate-y-0.5"
               >
-                Buy Now
+                Buy Now via WhatsApp
               </button>
               <button
                 type="button"
@@ -411,7 +411,7 @@ ${formData.notes ? `- Notes: ${formData.notes}` : ''}
               disabled={isSubmitting}
               className="min-h-[52px] w-full rounded-full border border-black bg-[#008000] text-sm font-semibold text-white shadow-[0_3px_0_#000] transition-transform active:translate-y-0.5 disabled:opacity-50"
             >
-              {isSubmitting ? "Processing..." : "Confirm Order"}
+              {isSubmitting ? "Processing..." : "Continue to WhatsApp"}
             </button>
           )}
         </div>

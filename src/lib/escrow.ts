@@ -1,0 +1,205 @@
+import type { Product } from "@/lib/products";
+
+const API_URL =
+  process.env.NEXT_PUBLIC_API_URL || "https://bi-backend-1tf6.onrender.com";
+const ESCROW_URL = `${API_URL}/api/escrow`;
+
+export interface EscrowCartItem {
+  product_id: number;
+  title: string;
+  seller_id: number;
+  quantity: number;
+  unit_price: string;
+  unit_price_kobo: number;
+}
+
+export interface EscrowCheckout {
+  id: string;
+  payment_reference: string;
+  total_kobo: number;
+  status: "created" | "initializing" | "awaiting_payment" | "paid" | "expired" | "unmatched";
+  expires_at: string;
+  authorization_url: string;
+}
+
+export interface EscrowOrder {
+  id: string;
+  role: "buyer" | "seller";
+  status: string;
+  amount_kobo: number;
+  commission_kobo: number;
+  created_at: string;
+  shipped_at: string | null;
+  delivered_at: string | null;
+  release_at: string | null;
+  delivery_method: string;
+  buyer_username: string;
+  seller_username: string;
+  delivery_full_name: string;
+  delivery_address: string;
+  delivery_phone: string;
+  delivery_notes: string;
+  checkout_status: string;
+  items: Array<{
+    title: string;
+    quantity: number;
+    unit_price_kobo: number;
+  }>;
+}
+
+interface CartTargetItem {
+  product_id: number;
+  quantity: number;
+}
+
+const isCartTargetItem = (value: unknown): value is CartTargetItem =>
+  typeof value === "object" &&
+  value !== null &&
+  "product_id" in value &&
+  typeof value.product_id === "number" &&
+  Number.isInteger(value.product_id) &&
+  value.product_id > 0 &&
+  "quantity" in value &&
+  typeof value.quantity === "number" &&
+  Number.isInteger(value.quantity) &&
+  value.quantity > 0;
+
+export class EscrowApiError extends Error {
+  constructor(message: string, public readonly status: number) {
+    super(message);
+    this.name = "EscrowApiError";
+  }
+}
+
+const request = async <T>(
+  path: string,
+  token: string,
+  init?: RequestInit,
+): Promise<T> => {
+  const response = await fetch(`${ESCROW_URL}${path}`, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      ...(init?.body ? { "Content-Type": "application/json" } : {}),
+      ...init?.headers,
+    },
+  });
+
+  if (!response.ok) {
+    let message = `Escrow request failed (${response.status}).`;
+    try {
+      const payload: unknown = await response.json();
+      if (
+        typeof payload === "object" &&
+        payload !== null &&
+        "detail" in payload &&
+        typeof payload.detail === "string"
+      ) {
+        message = payload.detail;
+      }
+    } catch {
+      // Keep the HTTP status message when the server does not return JSON.
+    }
+    throw new EscrowApiError(message, response.status);
+  }
+
+  if (response.status === 204) return undefined as T;
+  return response.json() as Promise<T>;
+};
+
+export const getEscrowCart = (token: string) =>
+  request<{ items: EscrowCartItem[] }>("/cart/", token);
+
+export const replaceEscrowCart = (token: string, items: Array<{
+  product_id: number;
+  quantity: number;
+}>) =>
+  request<{ items: EscrowCartItem[] }>("/cart/", token, {
+    method: "PUT",
+    body: JSON.stringify({ items }),
+  });
+
+export const mergeGuestCart = async (
+  token: string,
+  accountKey: string,
+  guestItems: Array<{ product: Product; quantity: number }>,
+) => {
+  const storageKey = `biMarketplace.escrowCartMerge.${accountKey}`;
+  const pendingMerge = localStorage.getItem(storageKey);
+  let targetItems: Array<{ product_id: number; quantity: number }>;
+
+  if (pendingMerge) {
+    const saved: unknown = JSON.parse(pendingMerge);
+    if (!Array.isArray(saved) || !saved.every(isCartTargetItem)) {
+      throw new Error("Saved cart merge data is invalid. Please contact support.");
+    }
+    targetItems = saved;
+  } else {
+    const currentCart = await getEscrowCart(token);
+    const quantities = new Map(
+      currentCart.items.map((item) => [item.product_id, item.quantity]),
+    );
+    for (const item of guestItems) {
+      quantities.set(
+        item.product.id,
+        (quantities.get(item.product.id) ?? 0) + item.quantity,
+      );
+    }
+    targetItems = Array.from(quantities, ([product_id, quantity]) => ({
+      product_id,
+      quantity,
+    }));
+    localStorage.setItem(storageKey, JSON.stringify(targetItems));
+  }
+
+  return replaceEscrowCart(token, targetItems);
+};
+
+export const clearGuestCartMerge = (accountKey: string) => {
+  localStorage.removeItem(`biMarketplace.escrowCartMerge.${accountKey}`);
+};
+
+export const createEscrowCheckout = (
+  token: string,
+  idempotencyKey: string,
+  delivery: { full_name: string; address: string; phone: string; notes: string },
+) =>
+  request<EscrowCheckout>("/checkouts/", token, {
+    method: "POST",
+    headers: { "Idempotency-Key": idempotencyKey },
+    body: JSON.stringify(delivery),
+  });
+
+export const getEscrowCheckout = (token: string, checkoutId: string) =>
+  request<EscrowCheckout>(`/checkouts/${encodeURIComponent(checkoutId)}/`, token);
+
+export const getEscrowOrders = (token: string, role: "buyer" | "seller") =>
+  request<EscrowOrder[]>(`/orders/?role=${role}`, token);
+
+export const shipEscrowOrder = (token: string, orderId: string) =>
+  request<{ id: string; status: string }>(
+    `/orders/${encodeURIComponent(orderId)}/ship/`,
+    token,
+    {
+      method: "POST",
+      body: JSON.stringify({ delivery_method: "meetup" }),
+    },
+  );
+
+export const confirmEscrowReceipt = (token: string, orderId: string) =>
+  request<{ id: string; status: string }>(
+    `/orders/${encodeURIComponent(orderId)}/confirm-receipt/`,
+    token,
+    { method: "POST", body: JSON.stringify({}) },
+  );
+
+export const disputeEscrowOrder = (
+  token: string,
+  orderId: string,
+  reason: string,
+) =>
+  request<{ id: number; order_id: string; status: string }>(
+    `/orders/${encodeURIComponent(orderId)}/dispute/`,
+    token,
+    { method: "POST", body: JSON.stringify({ reason }) },
+  );

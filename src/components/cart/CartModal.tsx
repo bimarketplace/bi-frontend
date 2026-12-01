@@ -2,23 +2,35 @@
 
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
-import { Cancel01Icon, ShoppingBasket01Icon, Delete01Icon, ArrowLeft01Icon } from "hugeicons-react";
+import { Cancel01Icon, ShoppingBasket01Icon, Delete01Icon } from "hugeicons-react";
 import { useCart } from "@/context/CartContext";
 import toast from "react-hot-toast";
-import { Product as ProductType } from "@/lib/products";
-import { submitCheckout } from "@/lib/checkout";
+import { useSession } from "next-auth/react";
+import { useRouter } from "next/navigation";
+import {
+  clearGuestCartMerge,
+  createEscrowCheckout,
+  EscrowCheckout,
+  getEscrowCheckout,
+  mergeGuestCart,
+} from "@/lib/escrow";
+
+const PENDING_CHECKOUT_KEY = "biMarketplace.pendingEscrowCheckout";
+const CHECKOUT_IDEMPOTENCY_KEY = "biMarketplace.escrowCheckoutIdempotencyKey";
 
 const CartModal = ({ onClose }: { onClose: () => void }) => {
-  const { items, removeFromCart, clearCart, itemCount } = useCart();
+  const { data: session, status: sessionStatus } = useSession();
+  const router = useRouter();
+  const { items, isReady, removeFromCart, clearCart, itemCount } = useCart();
   const [isOpening, setIsOpening] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
-  const [step, setStep] = useState<'cart' | 'details'>('cart');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [formData, setFormData] = useState({
-    fullName: "",
+  const [step, setStep] = useState<"cart" | "delivery">("cart");
+  const [delivery, setDelivery] = useState({
+    full_name: "",
     address: "",
     phone: "",
-    notes: ""
+    notes: "",
   });
 
   useEffect(() => {
@@ -38,79 +50,141 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
   );
 
   const handleCheckout = async () => {
-    if (items.length === 0) return;
-
-    if (step === 'cart') {
-      setStep('details');
+    if (!isReady || items.length === 0 || isSubmitting) return;
+    if (sessionStatus === "loading") return;
+    if (!session?.access_token) {
+      router.push(`/auth/login?callbackUrl=${encodeURIComponent(window.location.href)}`);
+      return;
+    }
+    if (step === "cart") {
+      setStep("delivery");
+      return;
+    }
+    if (!delivery.full_name.trim() || !delivery.address.trim() || !delivery.phone.trim()) {
+      toast.error("Add your name, delivery address, and phone number to continue.");
       return;
     }
 
-    // Final checkout step
-    if (!formData.fullName || !formData.address || !formData.phone) {
-      toast.error("Please fill in all required fields", {
-        style: { borderRadius: "12px" }
-      });
-      return;
-    }
-
-    const phoneNumber = items[0].product.seller.whatsapp_number;
-
-    if (!phoneNumber) {
-      toast.error("Seller's WhatsApp number not found", {
-        style: { borderRadius: "12px" }
-      });
+    const accountKey = session.user?.email;
+    if (!accountKey) {
+      toast.error("Your account needs an email address before checkout.");
       return;
     }
 
     setIsSubmitting(true);
+    const toastId = toast.loading("Preparing secure checkout...");
+    try {
+      let checkout: EscrowCheckout | null = null;
+      let checkoutId: string | null = null;
+      const savedCheckout = localStorage.getItem(PENDING_CHECKOUT_KEY);
+      if (savedCheckout) {
+        const pending: unknown = JSON.parse(savedCheckout);
+        if (
+          typeof pending === "object" &&
+          pending !== null &&
+          "id" in pending &&
+          typeof pending.id === "string" &&
+          "accountKey" in pending &&
+          pending.accountKey === accountKey &&
+          "signature" in pending
+        ) {
+          const currentSignature = JSON.stringify({
+            cartSignature: JSON.stringify(
+              items
+                .map(({ product, quantity }) => ({
+                  product_id: product.id,
+                  quantity,
+                }))
+                .sort((left, right) => left.product_id - right.product_id),
+            ),
+            delivery,
+          });
+          if (pending.signature === currentSignature) {
+            checkoutId = pending.id;
+          } else {
+            localStorage.removeItem(PENDING_CHECKOUT_KEY);
+            localStorage.removeItem(CHECKOUT_IDEMPOTENCY_KEY);
+          }
+        }
+      }
 
-    // 1. Send to backend (notifies admin)
-    const backendData = {
-      full_name: formData.fullName,
-      address: formData.address,
-      phone: formData.phone,
-      notes: formData.notes,
-      items_json: items.map(item => ({
-        id: item.product.id,
-        name: item.product.name,
-        price: item.product.price,
-        quantity: item.quantity
-      })),
-      total_price: totalPrice
-    };
+      if (checkoutId) {
+        checkout = await getEscrowCheckout(session.access_token, checkoutId);
+      } else {
+        await mergeGuestCart(session.access_token, accountKey, items);
+      }
 
-    // We call this but don't strictly wait for it to block the user if it fails
-    // However, for reliability we'll await but catch errors internally in the lib
-    await submitCheckout(backendData);
+      const cartSignature = JSON.stringify(
+        items
+          .map(({ product, quantity }) => ({
+            product_id: product.id,
+            quantity,
+          }))
+          .sort((left, right) => left.product_id - right.product_id),
+      );
+      const checkoutSignature = JSON.stringify({ cartSignature, delivery });
+      const savedIdempotency = localStorage.getItem(CHECKOUT_IDEMPOTENCY_KEY);
+      let idempotencyKey: string | null = null;
+      if (savedIdempotency) {
+        const parsed: unknown = JSON.parse(savedIdempotency);
+        if (
+          typeof parsed === "object" &&
+          parsed !== null &&
+          "signature" in parsed &&
+          parsed.signature === checkoutSignature &&
+          "key" in parsed &&
+          typeof parsed.key === "string"
+        ) {
+          idempotencyKey = parsed.key;
+        }
+      }
+      if (!idempotencyKey) {
+        idempotencyKey = crypto.randomUUID();
+        localStorage.setItem(
+          CHECKOUT_IDEMPOTENCY_KEY,
+          JSON.stringify({ signature: checkoutSignature, key: idempotencyKey }),
+        );
+      }
 
-    // 2. Proceed to WhatsApp
-    const itemList = items
-      .map(item => `- ${item.product.name} (Qty: ${item.quantity})`)
-      .join('\n');
+      if (!checkout) {
+        checkout = await createEscrowCheckout(
+          session.access_token,
+          idempotencyKey,
+          delivery,
+        );
+        localStorage.setItem(
+          PENDING_CHECKOUT_KEY,
+          JSON.stringify({
+            id: checkout.id,
+            payment_reference: checkout.payment_reference,
+            accountKey,
+            signature: checkoutSignature,
+          }),
+        );
+      }
 
-    const deliveryInfo = `
-*Delivery Details:*
-- Name: ${formData.fullName}
-- Address: ${formData.address}
-- Phone: ${formData.phone}
-${formData.notes ? `- Notes: ${formData.notes}` : ''}
-`;
+      for (let attempt = 0; checkout && !checkout.authorization_url && attempt < 10; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        checkout = await getEscrowCheckout(session.access_token, checkout.id);
+      }
 
-    const message = `Hello, I'm interested in purchasing the following items listed on BI Marketplace:\n\n${itemList}\n\nTotal: ₦${totalPrice.toLocaleString()}\n${deliveryInfo}`;
-    const encodedMessage = encodeURIComponent(message);
+      if (!checkout?.authorization_url) {
+        throw new Error("Payment setup is still processing. Please try checkout again shortly.");
+      }
 
-    toast.success("Proceeding to WhatsApp...", {
-      style: {
-        borderRadius: "12px",
-        background: "#ffffff",
-        color: "#000000",
-        border: "1px solid #f5f5f5",
-      },
-    });
-
-    setIsSubmitting(false);
-    window.open(`https://wa.me/${phoneNumber}?text=${encodedMessage}`, "_blank");
-    handleClose();
+      clearGuestCartMerge(accountKey);
+      localStorage.removeItem(CHECKOUT_IDEMPOTENCY_KEY);
+      clearCart();
+      toast.success("Opening secure payment...", { id: toastId });
+      window.location.assign(checkout.authorization_url);
+    } catch (error) {
+      console.error("Escrow checkout failed:", error);
+      toast.error(
+        error instanceof Error ? error.message : "Unable to start checkout. Please try again.",
+        { id: toastId, duration: 6000 },
+      );
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -152,7 +226,7 @@ ${formData.notes ? `- Notes: ${formData.notes}` : ''}
               <ShoppingBasket01Icon size={48} className="opacity-20" />
               <p className="text-sm font-medium">Your cart is empty</p>
             </div>
-          ) : step === 'cart' ? (
+          ) : step === "cart" ? (
             items.map((item) => (
               <div key={item.product.id} className="flex gap-4 p-3 bg-gray-50 rounded-xl border border-gray-100 group">
                 <div className="relative w-16 h-16 rounded-lg overflow-hidden shrink-0">
@@ -179,62 +253,53 @@ ${formData.notes ? `- Notes: ${formData.notes}` : ''}
               </div>
             ))
           ) : (
-            <div className="flex flex-col gap-6 animate-in slide-in-from-right duration-300">
-              <div className="flex items-center gap-3">
-                <button 
-                  onClick={() => setStep('cart')} 
-                  className="p-2 -ml-2 hover:bg-gray-50 rounded-full transition-all text-gray-900 active:scale-90"
-                  title="Back to cart"
-                >
-                  <ArrowLeft01Icon size={24} />
-                </button>
-                <h3 className="text-2xl font-bold text-gray-900">Delivery details</h3>
-              </div>
-
-              <div className="space-y-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-zinc-900 tracking-wider uppercase">Full Name</label>
-                  <input
-                    type="text"
-                    placeholder="Full name"
-                    className="w-full px-5 py-4 bg-zinc-50 border border-zinc-100 rounded-[18px] text-sm focus:outline-none focus:ring-4 focus:ring-[#008000]/5 focus:bg-white focus:border-[#008000] transition-all font-medium"
-                    value={formData.fullName}
-                    onChange={(e) => setFormData({...formData, fullName: e.target.value})}
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-zinc-900 tracking-wider uppercase">Address</label>
-                  <input
-                    type="text"
-                    placeholder="Street, number, city"
-                    className="w-full px-5 py-4 bg-zinc-50 border border-zinc-100 rounded-[18px] text-sm focus:outline-none focus:ring-4 focus:ring-[#008000]/5 focus:bg-white focus:border-[#008000] transition-all font-medium"
-                    value={formData.address}
-                    onChange={(e) => setFormData({...formData, address: e.target.value})}
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-zinc-900 tracking-wider uppercase">Phone</label>
-                  <input
-                    type="tel"
-                    placeholder="e.g. +234 ..."
-                    className="w-full px-5 py-4 bg-zinc-50 border border-zinc-100 rounded-[18px] text-sm focus:outline-none focus:ring-4 focus:ring-[#008000]/5 focus:bg-white focus:border-[#008000] transition-all font-medium"
-                    value={formData.phone}
-                    onChange={(e) => setFormData({...formData, phone: e.target.value})}
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-zinc-900 tracking-wider uppercase">Notes (Optional)</label>
-                  <textarea
-                    placeholder="Delivery notes (optional)"
-                    className="w-full px-5 py-4 bg-zinc-50 border border-zinc-100 rounded-[18px] text-sm focus:outline-none focus:ring-4 focus:ring-[#008000]/5 focus:bg-white focus:border-[#008000] transition-all font-medium min-h-[100px] resize-none"
-                    value={formData.notes}
-                    onChange={(e) => setFormData({...formData, notes: e.target.value})}
-                  />
-                </div>
-              </div>
+            <div className="flex flex-col gap-5">
+              <button
+                type="button"
+                onClick={() => setStep("cart")}
+                className="self-start text-sm font-semibold text-[#008000]"
+              >
+                Back to cart
+              </button>
+              <h4 className="text-lg font-bold text-zinc-900">Delivery details</h4>
+              <label className="space-y-1 text-sm font-semibold text-zinc-700">
+                Full name
+                <input
+                  autoComplete="name"
+                  value={delivery.full_name}
+                  onChange={(event) => setDelivery({ ...delivery, full_name: event.target.value })}
+                  className="w-full rounded-xl border border-zinc-200 px-4 py-3 font-normal"
+                />
+              </label>
+              <label className="space-y-1 text-sm font-semibold text-zinc-700">
+                Delivery address
+                <textarea
+                  autoComplete="street-address"
+                  value={delivery.address}
+                  onChange={(event) => setDelivery({ ...delivery, address: event.target.value })}
+                  className="w-full rounded-xl border border-zinc-200 px-4 py-3 font-normal"
+                  rows={3}
+                />
+              </label>
+              <label className="space-y-1 text-sm font-semibold text-zinc-700">
+                Phone number
+                <input
+                  type="tel"
+                  autoComplete="tel"
+                  value={delivery.phone}
+                  onChange={(event) => setDelivery({ ...delivery, phone: event.target.value })}
+                  className="w-full rounded-xl border border-zinc-200 px-4 py-3 font-normal"
+                />
+              </label>
+              <label className="space-y-1 text-sm font-semibold text-zinc-700">
+                Delivery notes (optional)
+                <textarea
+                  value={delivery.notes}
+                  onChange={(event) => setDelivery({ ...delivery, notes: event.target.value })}
+                  className="w-full rounded-xl border border-zinc-200 px-4 py-3 font-normal"
+                  rows={2}
+                />
+              </label>
             </div>
           )}
         </div>
@@ -243,20 +308,22 @@ ${formData.notes ? `- Notes: ${formData.notes}` : ''}
         {items.length > 0 && (
           <div className="p-4 sm:p-6 border-t border-[#f5f5f5] bg-white shrink-0 mt-auto">
             <div className="flex justify-between items-center mb-4 px-1">
-              <span className="text-gray-500 text-xs font-bold tracking-wider uppercase">{step === 'cart' ? 'Subtotal' : 'Estimated Total'}</span>
+              <span className="text-gray-500 text-xs font-bold tracking-wider uppercase">
+                {step === "cart" ? "Estimated subtotal" : "Estimated total"}
+              </span>
               <span className="text-2xl font-black text-gray-900">₦{totalPrice.toLocaleString()}</span>
             </div>
             <button 
               onClick={handleCheckout}
-              disabled={isSubmitting}
+              disabled={isSubmitting || !isReady || sessionStatus === "loading"}
               className="w-full bg-[#008000] text-white py-5 rounded-[18px] font-black transition-all flex flex-col items-center justify-center gap-1 shadow-2xl shadow-[#008000]/20 hover:bg-[#006000] active:scale-[0.98] disabled:opacity-50"
             >
               <span className="uppercase tracking-widest text-[13px]">
-                {isSubmitting ? 'Processing...' : (step === 'cart' ? 'Checkout via WhatsApp' : 'Confirm Order via WhatsApp')}
+                {isSubmitting ? 'Processing...' : step === "cart" ? 'Enter delivery details' : 'Continue to secure checkout'}
               </span>
-              {step === 'details' && !isSubmitting && (
+              {!isSubmitting && (
                 <span className="text-[10px] opacity-80 font-medium normal-case">
-                  Opens WhatsApp to complete your purchase.
+                  Sign in required. Product prices and payment totals are verified by the server.
                 </span>
               )}
             </button>

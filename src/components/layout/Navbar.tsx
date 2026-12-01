@@ -282,6 +282,10 @@ export default function Navbar() {
                                     <Message02Icon size={20} />
                                     Messages
                                 </Link>
+                                <Link href="/orders" onClick={closeOffcanvas} className="flex items-center gap-3 py-3 px-4 text-zinc-600 hover:text-primary-700 hover:bg-primary-50 rounded-xl transition-all font-bold">
+                                    <ShoppingBag01Icon size={20} />
+                                    Escrow Orders
+                                </Link>
                                 <Link href="/profile" onClick={closeOffcanvas} className="flex items-center gap-3 py-3 px-4 text-zinc-600 hover:text-primary-700 hover:bg-primary-50 rounded-xl transition-all font-bold">
                                     <Store01Icon size={20} />
                                     My Store
