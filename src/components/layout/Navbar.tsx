@@ -113,6 +113,7 @@ export default function Navbar() {
     const [searchQuery, setSearchQuery] = useState(searchParams.get('search') || '');
     const isAuthPage = pathname.startsWith('/auth/') || pathname === '/reset-password';
     const isChatRoom = pathname.startsWith('/chat/') && pathname !== '/chat';
+    const isProfilePage = pathname.startsWith('/profile');
     const showMobileBottomNav = !isAuthPage && !isChatRoom;
 
     const handleSearch = (value: string) => {
@@ -139,7 +140,7 @@ export default function Navbar() {
         <>
             {/* Email Verification Banner */}
             {isLoggedIn && !isVerified && (
-                <div className="fixed top-0 left-0 w-full bg-[#008000] text-white py-2 px-4 z-[60] flex items-center justify-center gap-3">
+                <div className={`fixed top-0 left-0 w-full bg-[#008000] text-white py-2 px-4 z-[60] flex items-center justify-center gap-3 ${isProfilePage ? 'max-md:hidden' : ''}`}>
                     {resendStatus === 'success' ? (
                         <div className="flex items-center gap-2 text-green-400 animate-in fade-in duration-300">
                             <CheckmarkCircle01Icon size={18} />
@@ -164,7 +165,7 @@ export default function Navbar() {
             )}
 
             {/* Fixed Header */}
-            <header className={`fixed top-0 left-0 w-full z-50 bg-white transition-all duration-300 shadow-sm ${isLoggedIn && !isVerified ? 'mt-[40px]' : ''}`}>
+            <header className={`fixed top-0 left-0 w-full z-50 bg-white transition-all duration-300 shadow-sm ${isLoggedIn && !isVerified ? 'mt-[40px]' : ''} ${isProfilePage ? 'max-md:hidden' : ''}`}>
                 <Container className="!px-8 sm:!px-10 flex flex-col py-0">
                     <div className="flex items-center justify-between w-full gap-4">
                         <Link href="/" aria-label="BI Marketplace home" className="-ml-4 flex h-[60px] items-center hover:opacity-80 transition-opacity">
@@ -375,9 +376,29 @@ export default function Navbar() {
                                 }`}
                             >
                                 <span className={`flex h-9 w-[52px] items-center justify-center rounded-full transition-colors ${
-                                    active ? "bg-[#008000] text-white" : "text-zinc-500"
+                                    active && !isProfilePage ? "bg-[#008000] text-white" : "text-zinc-500"
                                 }`}>
-                                    <Icon size={24} strokeWidth={1.7} />
+                                    {isProfilePage && label === "Profile" ? (
+                                        user?.image ? (
+                                            <Image
+                                                src={user.image}
+                                                alt=""
+                                                width={32}
+                                                height={32}
+                                                className="h-8 w-8 rounded-full border border-[#008000] object-cover p-[1px]"
+                                                unoptimized
+                                            />
+                                        ) : (
+                                            <Avatar
+                                                name={user?.name || user?.email || ""}
+                                                size="sm"
+                                                variant="light"
+                                                className="border border-[#008000]"
+                                            />
+                                        )
+                                    ) : (
+                                        <Icon size={24} strokeWidth={1.7} />
+                                    )}
                                 </span>
                                 <span className="leading-none">{label}</span>
                             </Link>

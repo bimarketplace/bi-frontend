@@ -9,17 +9,18 @@ import {
   PlusSignIcon,
   PencilEdit01Icon,
   Delete02Icon,
-  PackageIcon,
-  WhatsappIcon,
   Settings01Icon,
-  Cancel01Icon,
-  CheckmarkCircle01Icon,
   Search02Icon,
   ArrowLeft02Icon,
   ArrowRight02Icon,
-  IdVerifiedIcon,
   CheckmarkBadge01Icon,
-  Logout01Icon
+  Logout01Icon,
+  Wallet01Icon,
+  Note01Icon,
+  FavouriteIcon,
+  Store01Icon,
+  HeadphonesIcon,
+  ArrowRight01Icon
 } from "hugeicons-react";
 import { toast } from "react-hot-toast";
 import { fetchUserProfile } from "@/lib/auth";
@@ -160,9 +161,85 @@ export default function ProfilePage() {
   }
 
   const storeName = (session.user as any).username || session.user?.name || "User Profile";
+  const displayName = [
+    profileData.first_name,
+    profileData.last_name
+  ].filter(Boolean).join(" ") || session.user?.name || storeName;
+  const supportUrl = "https://wa.me/2349124848282?text=Hello%20BIMARKETPLACE%20Customer%20Service%2C%20I%20need%20assistance.";
+  const menuRowClass = "mx-8 flex h-20 items-center gap-4 border-b border-[#eeeeee] text-[16px] font-medium text-black";
 
   return (
-    <div className="w-full pt-25 pb-20 bg-white min-h-screen">
+    <>
+    <section className="min-h-screen bg-white pb-[calc(64px+env(safe-area-inset-bottom))] md:hidden">
+      <header className="flex h-[60px] items-center justify-center border-b border-[#dedede] text-[20px] font-semibold text-black">
+        Profile
+      </header>
+
+      <button
+        type="button"
+        onClick={() => setIsModalOpen(true)}
+        className="flex h-[76px] w-full items-center gap-3 border-b border-[#dedede] px-5 text-left"
+      >
+        {session.user?.image ? (
+          <Image
+            src={session.user.image}
+            alt=""
+            width={44}
+            height={44}
+            className="h-11 w-11 rounded-full object-cover"
+            unoptimized
+          />
+        ) : (
+          <Avatar name={displayName} size="md" variant="light" className="h-11 w-11 text-base" />
+        )}
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[16px] font-semibold leading-5 text-black">{displayName}</span>
+          <span className="block truncate text-[14px] leading-5 text-[#777777]">{session.user?.email}</span>
+        </span>
+        <ArrowRight01Icon size={22} strokeWidth={1.7} className="shrink-0 text-black" />
+      </button>
+
+      <nav aria-label="Profile menu">
+        <Link href="/wallet" className={menuRowClass}>
+          <Wallet01Icon size={23} strokeWidth={1.7} />
+          <span>My Wallet</span>
+        </Link>
+        <Link href="/orders" className={menuRowClass}>
+          <Note01Icon size={23} strokeWidth={1.7} />
+          <span>My Orders</span>
+        </Link>
+        <button
+          type="button"
+          onClick={() => toast("Saved items are not available yet.")}
+          className={`${menuRowClass} w-[calc(100%-4rem)] text-left`}
+        >
+          <FavouriteIcon size={23} strokeWidth={1.7} />
+          <span>Saved Items</span>
+        </button>
+        <Link href="/products/new" className={menuRowClass}>
+          <Store01Icon size={23} strokeWidth={1.7} />
+          <span>Become a Vendor</span>
+        </Link>
+        <button type="button" onClick={() => setIsModalOpen(true)} className={`${menuRowClass} w-[calc(100%-4rem)] text-left`}>
+          <Settings01Icon size={23} strokeWidth={1.7} />
+          <span>Settings</span>
+        </button>
+        <a href={supportUrl} target="_blank" rel="noreferrer" className={menuRowClass}>
+          <HeadphonesIcon size={23} strokeWidth={1.7} />
+          <span>Help Center &amp; Support</span>
+        </a>
+        <button
+          type="button"
+          onClick={() => signOut({ callbackUrl: "/auth/login" })}
+          className={`${menuRowClass} w-[calc(100%-4rem)] text-left text-[#ff2424]`}
+        >
+          <Logout01Icon size={23} strokeWidth={1.7} />
+          <span>Log Out</span>
+        </button>
+      </nav>
+    </section>
+
+    <div className="hidden w-full bg-white pt-25 pb-20 min-h-screen md:block">
       <Container>
         <div className="w-full">
           {/* Seller profile */}
@@ -383,6 +460,7 @@ export default function ProfilePage() {
           )}
         </div>
       </Container>
+    </div>
 
       {/* Profile Settings Modal */}
       {isModalOpen && (
@@ -426,6 +504,6 @@ export default function ProfilePage() {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }
