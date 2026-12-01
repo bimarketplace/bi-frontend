@@ -1,5 +1,3 @@
-import type { Product } from "@/lib/products";
-
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "https://bi-backend-1tf6.onrender.com";
 const ESCROW_URL = `${API_URL}/api/escrow`;
@@ -122,7 +120,7 @@ export const replaceEscrowCart = (token: string, items: Array<{
 export const mergeGuestCart = async (
   token: string,
   accountKey: string,
-  guestItems: Array<{ product: Product; quantity: number }>,
+  guestItems: Array<{ product: { id: number }; quantity: number }>,
 ) => {
   const storageKey = `biMarketplace.escrowCartMerge.${accountKey}`;
   const pendingMerge = localStorage.getItem(storageKey);

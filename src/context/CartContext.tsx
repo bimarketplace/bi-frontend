@@ -1,40 +1,48 @@
 "use client";
 
-import React, { createContext, useContext, useMemo, useSyncExternalStore } from "react";
+import React, { createContext, useContext, useMemo, useState, useSyncExternalStore } from "react";
 import { Product } from "@/lib/products";
 
+type CartProduct = Pick<Product, "id" | "name" | "price" | "image_url">;
+
 interface CartItem {
-  product: Product;
+  product: CartProduct;
   quantity: number;
 }
 
 const CART_STORAGE_KEY = "biMarketplace.guestCart";
 const CART_UPDATED_EVENT = "biMarketplace.guestCartUpdated";
 
-const isStoredCartItem = (value: unknown): value is CartItem => {
+interface StoredCartItem {
+  product: {
+    id: number;
+    name: string;
+    price: string | number;
+    image_url?: string | null;
+  };
+  quantity: number;
+}
+
+const isStoredCartItem = (value: unknown): value is StoredCartItem => {
   if (typeof value !== "object" || value === null || !("product" in value) || !("quantity" in value)) {
     return false;
   }
   const { product, quantity } = value;
+  if (typeof product !== "object" || product === null) return false;
   return (
     typeof quantity === "number" &&
     Number.isInteger(quantity) &&
     quantity > 0 &&
-    typeof product === "object" &&
-    product !== null &&
     "id" in product &&
     typeof product.id === "number" &&
     "name" in product &&
     typeof product.name === "string" &&
     "price" in product &&
-    typeof product.price === "string" &&
-    "seller" in product &&
-    typeof product.seller === "object" &&
-    product.seller !== null &&
-    "id" in product.seller &&
-    typeof product.seller.id === "number" &&
-    "username" in product.seller &&
-    typeof product.seller.username === "string"
+    (typeof product.price === "string" || typeof product.price === "number") &&
+    (!("image_url" in product) ||
+      typeof product.image_url === "string" ||
+      product.image_url === null ||
+      product.image_url === undefined)
   );
 };
 
@@ -60,15 +68,19 @@ const saveCart = (items: CartItem[]) => {
 interface CartContextType {
   items: CartItem[];
   isReady: boolean;
-  addToCart: (product: Product, quantity?: number) => void;
+  isCartOpen: boolean;
+  addToCart: (product: CartProduct, quantity?: number) => void;
   removeFromCart: (productId: number) => void;
   clearCart: () => void;
+  openCart: () => void;
+  closeCart: () => void;
   itemCount: number;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export const CartProvider = ({ children }: { children: React.ReactNode }) => {
+  const [isCartOpen, setIsCartOpen] = useState(false);
   const snapshot = useSyncExternalStore(
     subscribeToCart,
     getCartSnapshot,
@@ -82,22 +94,39 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
       if (!Array.isArray(parsed) || !parsed.every(isStoredCartItem)) {
         throw new Error("Saved cart contains invalid items.");
       }
-      return parsed;
+      return parsed.map(({ product, quantity }) => ({
+        product: {
+          id: product.id,
+          name: product.name,
+          price: String(product.price),
+          image_url: product.image_url ?? undefined,
+        },
+        quantity,
+      }));
     } catch (error) {
       console.error("Could not restore the saved cart:", error);
       return [];
     }
   }, [isReady, snapshot]);
 
-  const addToCart = (product: Product, quantity: number = 1) => {
+  const addToCart = (product: CartProduct, quantity: number = 1) => {
+    if (!isReady) {
+      throw new Error("Cart is still loading. Please try again.");
+    }
     const existing = items.find((item) => item.product.id === product.id);
+    const cartProduct = {
+      id: product.id,
+      name: product.name,
+      price: String(product.price),
+      image_url: product.image_url ?? undefined,
+    };
     const nextItems = existing
       ? items.map((item) =>
           item.product.id === product.id
-            ? { ...item, quantity: item.quantity + quantity }
+            ? { product: cartProduct, quantity: item.quantity + quantity }
             : item
         )
-      : [...items, { product, quantity }];
+      : [...items, { product: cartProduct, quantity }];
     saveCart(nextItems);
   };
 
@@ -112,7 +141,19 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
   const itemCount = items.reduce((acc, item) => acc + item.quantity, 0);
 
   return (
-    <CartContext.Provider value={{ items, isReady, addToCart, removeFromCart, clearCart, itemCount }}>
+    <CartContext.Provider
+      value={{
+        items,
+        isReady,
+        isCartOpen,
+        addToCart,
+        removeFromCart,
+        clearCart,
+        openCart: () => setIsCartOpen(true),
+        closeCart: () => setIsCartOpen(false),
+        itemCount,
+      }}
+    >
       {children}
     </CartContext.Provider>
   );

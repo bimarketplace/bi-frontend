@@ -1,15 +1,14 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import { usePathname } from "next/navigation";
 import { ShoppingBasket01Icon } from "hugeicons-react";
 import { useCart } from "@/context/CartContext";
 import CartModal from "@/components/cart/CartModal";
 
 const CartFloat = () => {
-  const [isCartModalOpen, setIsCartModalOpen] = useState(false);
   const pathname = usePathname();
-  const { itemCount } = useCart();
+  const { itemCount, isCartOpen, openCart, closeCart } = useCart();
 
   const isMarketplacePage =
     pathname === "/" ||
@@ -23,7 +22,7 @@ const CartFloat = () => {
   return (
     <>
       <button
-        onClick={() => setIsCartModalOpen(true)}
+        onClick={openCart}
         className="fixed bottom-24 right-6 z-[100] group flex items-center"
         aria-label="View Cart"
       >
@@ -46,9 +45,7 @@ const CartFloat = () => {
         </div>
       </button>
 
-      {isCartModalOpen && (
-        <CartModal onClose={() => setIsCartModalOpen(false)} />
-      )}
+      {isCartOpen && <CartModal onClose={closeCart} />}
     </>
   );
 };

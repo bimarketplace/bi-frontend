@@ -87,8 +87,8 @@ export default function Hero({ products, flashSales, onProductClick }: HeroProps
       },
       {
         id: "fallback-3",
-        title: "Seamless WhatsApp Checkout",
-        description: "Found something you like? Finalize details and order directly through a quick WhatsApp message to the seller with pre-filled details.",
+        title: "Secure Escrow Checkout",
+        description: "Shop with confidence. Payments are held securely in escrow until your order is delivered.",
         badge: "Instant Purchase",
         gradient: "from-emerald-600 via-teal-600 to-green-700",
         image: "/assets/images/bi.png",
@@ -153,7 +153,7 @@ export default function Hero({ products, flashSales, onProductClick }: HeroProps
           </h1>
 
           <p className="text-gray-600 text-base md:text-lg max-w-xl leading-relaxed">
-            Discover a curated collection of quality products listed by verified local sellers. Experience secure details, instant checkouts, and direct contact with sellers via WhatsApp.
+            Discover a curated collection of quality products listed by verified local sellers. Pay through secure escrow and release payment when your order arrives.
           </p>
 
           <div className="flex flex-col sm:flex-row gap-4 mt-2">
@@ -179,7 +179,7 @@ export default function Hero({ products, flashSales, onProductClick }: HeroProps
             </div>
             <div className="flex flex-col gap-1">
               <span className="text-xl md:text-2xl font-black text-gray-900">Swift</span>
-              <span className="text-xs text-gray-500 font-semibold uppercase tracking-wider">WhatsApp checkout</span>
+              <span className="text-xs text-gray-500 font-semibold uppercase tracking-wider">Escrow protected</span>
             </div>
             <div className="flex flex-col gap-1">
               <span className="text-xl md:text-2xl font-black text-gray-900">Safe</span>

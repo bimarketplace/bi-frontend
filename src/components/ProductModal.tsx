@@ -6,7 +6,6 @@ import { Cancel01Icon, Location01Icon, ArrowLeft01Icon, MinusSignIcon, PlusSignI
 import { Product as ProductType } from "@/lib/products";
 import { useCart } from "@/context/CartContext";
 import toast from "react-hot-toast";
-import { submitCheckout } from "@/lib/checkout";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { startConversation } from "@/lib/chat";
@@ -22,17 +21,9 @@ const ProductModal = ({ product, onClose }: ProductModalProps) => {
   const router = useRouter();
   const [isClosing, setIsClosing] = useState(false);
   const [isOpening, setIsOpening] = useState(false);
-  const { addToCart } = useCart();
-  const [step, setStep] = useState<'product' | 'details'>('product');
+  const { addToCart, isReady, openCart } = useCart();
   const [isStartingChat, setIsStartingChat] = useState(false);
   const [quantity, setQuantity] = useState(1);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [formData, setFormData] = useState({
-    fullName: "",
-    address: "",
-    phone: "",
-    notes: ""
-  });
 
   useEffect(() => {
     const timer = setTimeout(() => setIsOpening(true), 10);
@@ -46,16 +37,20 @@ const ProductModal = ({ product, onClose }: ProductModalProps) => {
   };
 
   const handleAddToCart = () => {
-    addToCart(product, quantity);
-    toast.success(`${quantity}x ${product.name} added to cart!`, {
-      style: {
-        borderRadius: "12px",
-        background: "#ffffff",
-        color: "#000000",
-        border: "1px solid #f5f5f5",
-      },
-    });
-    handleClose();
+    if (!isReady) {
+      toast.error("Your cart is still loading. Please try again.");
+      return;
+    }
+
+    try {
+      addToCart(product, quantity);
+      toast.success(`${quantity}x ${product.name} added to cart!`);
+      openCart();
+      handleClose();
+    } catch (error) {
+      console.error("Failed to add product to cart:", error);
+      toast.error(error instanceof Error ? error.message : "Could not add this product to your cart.");
+    }
   };
 
   const handleShare = async () => {
@@ -111,67 +106,6 @@ const ProductModal = ({ product, onClose }: ProductModalProps) => {
     }
   };
 
-  const handleWhatsAppCheckout = async () => {
-    if (step === 'product') {
-      setStep('details');
-      return;
-    }
-
-    if (!formData.fullName || !formData.address || !formData.phone) {
-      toast.error("Please fill in all required fields", {
-        style: { borderRadius: "12px" }
-      });
-      return;
-    }
-
-    setIsSubmitting(true);
-
-    const total = parseFloat(product.price || "0") * quantity;
-
-    // 1. Send to backend
-    const backendData = {
-      full_name: formData.fullName,
-      address: formData.address,
-      phone: formData.phone,
-      notes: formData.notes,
-      items_json: [{
-        id: product.id,
-        name: product.name,
-        price: product.price,
-        quantity: quantity
-      }],
-      total_price: total
-    };
-
-    await submitCheckout(backendData);
-
-    // 2. Proceed to WhatsApp
-    const phoneNumber = product.seller.whatsapp_number;
-    const deliveryInfo = `
-*Delivery Details:*
-- Name: ${formData.fullName}
-- Address: ${formData.address}
-- Phone: ${formData.phone}
-${formData.notes ? `- Notes: ${formData.notes}` : ''}
-`;
-
-    const message = `Hello, I'm interested in purchasing the following item listed on BI Marketplace:\n\n- ${product.name} (Qty: ${quantity})\n\nPrice: ₦${total.toLocaleString()}\n${deliveryInfo}`;
-    const encodedMessage = encodeURIComponent(message);
-
-    toast.success("Proceeding to WhatsApp...", {
-      style: {
-        borderRadius: "12px",
-        background: "#ffffff",
-        color: "#000000",
-        border: "1px solid #f5f5f5",
-      },
-    });
-
-    setIsSubmitting(false);
-    window.open(`https://wa.me/${phoneNumber}?text=${encodedMessage}`, "_blank");
-    handleClose();
-  };
-
   return (
     <div className="fixed inset-0 z-[120] flex items-end overflow-hidden sm:items-stretch sm:justify-end">
       {/* Backdrop */}
@@ -207,8 +141,6 @@ ${formData.notes ? `- Notes: ${formData.notes}` : ''}
         </div>
 
         <div className="flex-1 overflow-y-auto overscroll-contain pb-5">
-          {step === 'product' ? (
-            <>
               <div className="flex min-h-[72px] items-center justify-between gap-3 border-b border-zinc-200 px-5 py-3">
                 <span className="flex min-w-0 items-center gap-2.5">
                   <span className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#008000]/10 text-sm font-bold text-[#008000]">
@@ -308,112 +240,36 @@ ${formData.notes ? `- Notes: ${formData.notes}` : ''}
                   </p>
                 </section>
               </div>
-            </>
-          ) : (
-            <div className="flex flex-col gap-6 px-5 pt-6 animate-in slide-in-from-right duration-300 sm:px-6">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setStep("product")}
-                  aria-label="Back to product details"
-                  className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-zinc-100"
-                >
-                  <ArrowLeft01Icon size={20} />
-                </button>
-                <h3 className="text-xl font-bold text-gray-900">WhatsApp order details</h3>
-              </div>
-              <div className="space-y-4">
-                <div className="space-y-1.5 text-left">
-                  <label className="text-xs font-bold text-zinc-900 tracking-wider uppercase">Full Name</label>
-                  <input
-                    type="text"
-                    placeholder="Full name"
-                    className="w-full px-5 py-4 bg-zinc-50 border border-zinc-100 rounded-[18px] text-sm focus:outline-none focus:ring-4 focus:ring-[#008000]/5 focus:bg-white focus:border-[#008000] transition-all font-medium"
-                    value={formData.fullName}
-                    onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-                  />
-                </div>
-
-                <div className="space-y-1.5 text-left">
-                  <label className="text-xs font-bold text-zinc-900 tracking-wider uppercase">Address</label>
-                  <input
-                    type="text"
-                    placeholder="Street, number, city"
-                    className="w-full px-5 py-4 bg-zinc-50 border border-zinc-100 rounded-[18px] text-sm focus:outline-none focus:ring-4 focus:ring-[#008000]/5 focus:bg-white focus:border-[#008000] transition-all font-medium"
-                    value={formData.address}
-                    onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                  />
-                </div>
-
-                <div className="space-y-1.5 text-left">
-                  <label className="text-xs font-bold text-zinc-900 tracking-wider uppercase">Phone</label>
-                  <input
-                    type="tel"
-                    placeholder="e.g. +234 ..."
-                    className="w-full px-5 py-4 bg-zinc-50 border border-zinc-100 rounded-[18px] text-sm focus:outline-none focus:ring-4 focus:ring-[#008000]/5 focus:bg-white focus:border-[#008000] transition-all font-medium"
-                    value={formData.phone}
-                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                  />
-                </div>
-
-                <div className="space-y-1.5 text-left">
-                  <label className="text-xs font-bold text-zinc-900 tracking-wider uppercase">Notes (Optional)</label>
-                  <textarea
-                    placeholder="Delivery notes (optional)"
-                    className="w-full px-5 py-4 bg-zinc-50 border border-zinc-100 rounded-[18px] text-sm focus:outline-none focus:ring-4 focus:ring-[#008000]/5 focus:bg-white focus:border-[#008000] transition-all font-medium min-h-[100px] resize-none"
-                    value={formData.notes}
-                    onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                  />
-                </div>
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Footer Actions */}
         <div className="shrink-0 border-t border-zinc-200 bg-white px-5 pb-[calc(env(safe-area-inset-bottom)+16px)] pt-4 sm:px-6 sm:py-5">
-          {step === 'details' && (
-            <div className="mb-3 flex items-center justify-between px-1">
-              <span className="text-sm font-medium text-zinc-600">Estimated total</span>
-              <span className="text-lg font-bold text-gray-900">₦{(parseFloat(product.price || "0") * quantity).toLocaleString()}</span>
-            </div>
-          )}
-
-          {step === 'product' ? (
-            <div className="flex flex-col gap-3">
-              <button
-                type="button"
-                onClick={handleWhatsAppCheckout}
-                className="min-h-[52px] w-full rounded-full border border-black bg-[#008000] text-sm font-semibold text-white shadow-[0_3px_0_#000] transition-transform active:translate-y-0.5"
-              >
-                Buy Now via WhatsApp
-              </button>
-              <button
-                type="button"
-                onClick={handleAddToCart}
-                className="min-h-[52px] w-full rounded-full border border-black bg-white text-sm font-semibold text-zinc-950 shadow-[0_3px_0_#000] transition-transform active:translate-y-0.5"
-              >
-                Add to Cart
-              </button>
-              <button
-                type="button"
-                onClick={handleChatSeller}
-                disabled={isStartingChat}
-                className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full border border-black bg-white text-sm font-semibold text-zinc-950 shadow-[0_3px_0_#000] transition-transform active:translate-y-0.5 disabled:opacity-50"
-              >
-                {isStartingChat ? "Starting chat..." : "Message Vendor"}
-              </button>
-            </div>
-          ) : (
+          <div className="flex flex-col gap-3">
             <button
               type="button"
-              onClick={handleWhatsAppCheckout}
-              disabled={isSubmitting}
+              onClick={handleAddToCart}
+              disabled={!isReady}
               className="min-h-[52px] w-full rounded-full border border-black bg-[#008000] text-sm font-semibold text-white shadow-[0_3px_0_#000] transition-transform active:translate-y-0.5 disabled:opacity-50"
             >
-              {isSubmitting ? "Processing..." : "Continue to WhatsApp"}
+              Buy Now with escrow
             </button>
-          )}
+            <button
+              type="button"
+              onClick={handleAddToCart}
+              disabled={!isReady}
+              className="min-h-[52px] w-full rounded-full border border-black bg-white text-sm font-semibold text-zinc-950 shadow-[0_3px_0_#000] transition-transform active:translate-y-0.5 disabled:opacity-50"
+            >
+              Add to Cart
+            </button>
+            <button
+              type="button"
+              onClick={handleChatSeller}
+              disabled={isStartingChat}
+              className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full border border-black bg-white text-sm font-semibold text-zinc-950 shadow-[0_3px_0_#000] transition-transform active:translate-y-0.5 disabled:opacity-50"
+            >
+              {isStartingChat ? "Starting chat..." : "Message Vendor"}
+            </button>
+          </div>
         </div>
       </div>
     </div>

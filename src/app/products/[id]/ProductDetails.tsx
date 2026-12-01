@@ -7,16 +7,14 @@ import { fetchProductById, addComment, castVote, shareProduct } from "@/lib/prod
 import { startConversation } from "@/lib/chat";
 import { getAuthErrorMessage } from "@/lib/auth";
 import { toast } from "react-hot-toast";
+import { useCart } from "@/context/CartContext";
 import {
     ArrowLeft02Icon,
     ThumbsUpIcon,
     ThumbsDownIcon,
-    Message01Icon,
     Share01Icon,
     SentIcon,
     Message02Icon,
-    UserIcon,
-    WhatsappIcon
 } from "hugeicons-react";
 import Link from "next/link";
 import Image from "next/image";
@@ -47,7 +45,6 @@ interface Product {
     image_url: string;
     vote_score: number;
     share_count: number;
-    whatsapp_link?: string;
     comments: Comment[];
     user_vote: number;
     product_type: string;
@@ -56,11 +53,28 @@ interface Product {
 export default function ProductDetails({ initialProduct, id }: { initialProduct: Product; id: string }) {
     const { data: session } = useSession();
     const router = useRouter();
+    const { addToCart, isReady, openCart } = useCart();
     const [product, setProduct] = useState<Product>(initialProduct);
     const [commentText, setCommentText] = useState("");
     const [isSubmittingComment, setIsSubmittingComment] = useState(false);
     const [isSharing, setIsSharing] = useState(false);
     const [isStartingChat, setIsStartingChat] = useState(false);
+
+    const handleBuyNow = () => {
+        if (!isReady) {
+            toast.error("Your cart is still loading. Please try again.");
+            return;
+        }
+
+        try {
+            addToCart(product);
+            toast.success(`${product.name} added to cart!`);
+            openCart();
+        } catch (error) {
+            console.error("Failed to add product to cart:", error);
+            toast.error(error instanceof Error ? error.message : "Could not add this product to your cart.");
+        }
+    };
 
     useEffect(() => {
         // Refresh product data if session changes (for user specific votes)
@@ -109,7 +123,7 @@ export default function ProductDetails({ initialProduct, id }: { initialProduct:
             } else {
                 toast.success(value > 0 ? "Upvoted!" : "Downvoted!");
             }
-        } catch (error) {
+        } catch {
             setProduct(originalProduct);
             toast.error("Failed to cast vote");
         }
@@ -183,7 +197,7 @@ export default function ProductDetails({ initialProduct, id }: { initialProduct:
             const updatedProduct = await fetchProductById(product.id);
             setProduct(updatedProduct);
             toast.success("Comment added!");
-        } catch (error) {
+        } catch {
             toast.error("Failed to add comment");
         } finally {
             setIsSubmittingComment(false);
@@ -285,17 +299,14 @@ export default function ProductDetails({ initialProduct, id }: { initialProduct:
                                     </div>
                                 </div>
 
-                                {product.whatsapp_link && (
-                                    <a
-                                        href={product.whatsapp_link}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="mt-8 flex items-center justify-center gap-3 w-full py-5 bg-[#008000] text-white rounded-[20px] font-black text-lg hover:scale-[1.02] transition-all shadow-xl shadow-primary-900/10"
-                                    >
-                                        <WhatsappIcon size={24} className="text-[#25D366]" />
-                                        Purchase & Inquire (WhatsApp)
-                                    </a>
-                                )}
+                                <button
+                                    type="button"
+                                    onClick={handleBuyNow}
+                                    disabled={!isReady}
+                                    className="mt-8 flex items-center justify-center gap-3 w-full py-5 bg-[#008000] text-white rounded-[20px] font-black text-lg hover:scale-[1.02] transition-all shadow-xl shadow-primary-900/10 disabled:opacity-50"
+                                >
+                                    Buy Now with escrow
+                                </button>
 
                                 <button
                                     onClick={handleChatSeller}
