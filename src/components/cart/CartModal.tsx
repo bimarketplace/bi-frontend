@@ -7,15 +7,13 @@ import { useCart } from "@/context/CartContext";
 import toast from "react-hot-toast";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import {
   clearGuestCartMerge,
   createEscrowCheckout,
-  EscrowCheckout,
-  getEscrowCheckout,
   mergeGuestCart,
 } from "@/lib/escrow";
 
-const PENDING_CHECKOUT_KEY = "biMarketplace.pendingEscrowCheckout";
 const CHECKOUT_IDEMPOTENCY_KEY = "biMarketplace.escrowCheckoutIdempotencyKey";
 
 const CartModal = ({ onClose }: { onClose: () => void }) => {
@@ -72,47 +70,9 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
     }
 
     setIsSubmitting(true);
-    const toastId = toast.loading("Preparing secure checkout...");
+    const toastId = toast.loading("Checking your wallet and placing the order...");
     try {
-      let checkout: EscrowCheckout | null = null;
-      let checkoutId: string | null = null;
-      const savedCheckout = localStorage.getItem(PENDING_CHECKOUT_KEY);
-      if (savedCheckout) {
-        const pending: unknown = JSON.parse(savedCheckout);
-        if (
-          typeof pending === "object" &&
-          pending !== null &&
-          "id" in pending &&
-          typeof pending.id === "string" &&
-          "accountKey" in pending &&
-          pending.accountKey === accountKey &&
-          "signature" in pending
-        ) {
-          const currentSignature = JSON.stringify({
-            cartSignature: JSON.stringify(
-              items
-                .map(({ product, quantity }) => ({
-                  product_id: product.id,
-                  quantity,
-                }))
-                .sort((left, right) => left.product_id - right.product_id),
-            ),
-            delivery,
-          });
-          if (pending.signature === currentSignature) {
-            checkoutId = pending.id;
-          } else {
-            localStorage.removeItem(PENDING_CHECKOUT_KEY);
-            localStorage.removeItem(CHECKOUT_IDEMPOTENCY_KEY);
-          }
-        }
-      }
-
-      if (checkoutId) {
-        checkout = await getEscrowCheckout(session.access_token, checkoutId);
-      } else {
-        await mergeGuestCart(session.access_token, accountKey, items);
-      }
+      await mergeGuestCart(session.access_token, accountKey, items);
 
       const cartSignature = JSON.stringify(
         items
@@ -146,37 +106,14 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
         );
       }
 
-      if (!checkout) {
-        checkout = await createEscrowCheckout(
-          session.access_token,
-          idempotencyKey,
-          delivery,
-        );
-        localStorage.setItem(
-          PENDING_CHECKOUT_KEY,
-          JSON.stringify({
-            id: checkout.id,
-            payment_reference: checkout.payment_reference,
-            accountKey,
-            signature: checkoutSignature,
-          }),
-        );
-      }
-
-      for (let attempt = 0; checkout && !checkout.authorization_url && attempt < 10; attempt += 1) {
-        await new Promise((resolve) => setTimeout(resolve, 1500));
-        checkout = await getEscrowCheckout(session.access_token, checkout.id);
-      }
-
-      if (!checkout?.authorization_url) {
-        throw new Error("Payment setup is still processing. Please try checkout again shortly.");
-      }
+      await createEscrowCheckout(session.access_token, idempotencyKey, delivery);
 
       clearGuestCartMerge(accountKey);
       localStorage.removeItem(CHECKOUT_IDEMPOTENCY_KEY);
       clearCart();
-      toast.success("Opening secure payment...", { id: toastId });
-      window.location.assign(checkout.authorization_url);
+      toast.success("Order paid from your wallet.", { id: toastId });
+      handleClose();
+      router.push("/orders");
     } catch (error) {
       console.error("Escrow checkout failed:", error);
       toast.error(
@@ -300,6 +237,13 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
                   rows={2}
                 />
               </label>
+              <p className="text-sm text-zinc-600">
+                Purchases are paid from your wallet balance.{" "}
+                <Link href="/wallet" onClick={handleClose} className="font-semibold text-[#008000] underline">
+                  Add funds
+                </Link>{" "}
+                before continuing if needed.
+              </p>
             </div>
           )}
         </div>
@@ -319,11 +263,11 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
               className="w-full bg-[#008000] text-white py-5 rounded-[18px] font-black transition-all flex flex-col items-center justify-center gap-1 shadow-2xl shadow-[#008000]/20 hover:bg-[#006000] active:scale-[0.98] disabled:opacity-50"
             >
               <span className="uppercase tracking-widest text-[13px]">
-                {isSubmitting ? 'Processing...' : step === "cart" ? 'Enter delivery details' : 'Continue to secure checkout'}
+                {isSubmitting ? 'Processing...' : step === "cart" ? 'Enter delivery details' : 'Pay from wallet'}
               </span>
               {!isSubmitting && (
                 <span className="text-[10px] opacity-80 font-medium normal-case">
-                  Sign in required. Product prices and payment totals are verified by the server.
+                  Sign in required. Your wallet balance and product prices are verified by the server.
                 </span>
               )}
             </button>

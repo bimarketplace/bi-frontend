@@ -38,11 +38,26 @@ export interface EscrowOrder {
   delivery_phone: string;
   delivery_notes: string;
   checkout_status: string;
+  conversation_id: number | null;
   items: Array<{
     title: string;
     quantity: number;
     unit_price_kobo: number;
   }>;
+}
+
+export interface WalletTopUp {
+  id: string;
+  amount_kobo: number;
+  payment_reference: string;
+  status: "created" | "initializing" | "awaiting_payment" | "paid" | "failed";
+  authorization_url: string;
+  created_at: string;
+}
+
+export interface Wallet {
+  available_kobo: number;
+  topups: WalletTopUp[];
 }
 
 interface CartTargetItem {
@@ -184,6 +199,26 @@ export const getEscrowCheckout = (token: string, checkoutId: string) =>
 
 export const getEscrowOrders = (token: string, role: "buyer" | "seller") =>
   request<EscrowOrder[]>(`/orders/?role=${role}`, token);
+
+export const getWallet = (token: string) =>
+  request<Wallet>("/wallet/", token);
+
+export const createWalletTopUp = (
+  token: string,
+  idempotencyKey: string,
+  amountKobo: number,
+) =>
+  request<WalletTopUp>("/wallet/", token, {
+    method: "POST",
+    headers: { "Idempotency-Key": idempotencyKey },
+    body: JSON.stringify({ amount_kobo: amountKobo }),
+  });
+
+export const getWalletTopUp = (token: string, topupId: string) =>
+  request<WalletTopUp>(
+    `/wallet/topups/${encodeURIComponent(topupId)}/`,
+    token,
+  );
 
 export const shipEscrowOrder = (token: string, orderId: string) =>
   request<{ id: string; status: string }>(

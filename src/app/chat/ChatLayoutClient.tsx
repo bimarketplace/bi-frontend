@@ -122,7 +122,17 @@ export default function ChatLayoutClient({ children }: { children: React.ReactNo
                                         </div>
                                         <div className="flex justify-between items-center gap-2">
                                             <p className={`text-sm truncate font-medium ${conv.unread_count > 0 ? 'text-zinc-900 font-bold' : 'text-zinc-500'}`}>
-                                                {conv.last_message ? (conv.last_message.sender.username === currentUsername ? `You: ${conv.last_message.body}` : conv.last_message.body) : (conv.product ? `Inquiring about ${conv.product.name}` : "Started a conversation")}
+                                                {conv.last_message
+                                                    ? (conv.last_message.sender?.username === currentUsername
+                                                        ? `You: ${conv.last_message.body}`
+                                                        : conv.last_message.sender
+                                                            ? conv.last_message.body
+                                                            : `Transaction: ${conv.last_message.body}`)
+                                                    : (conv.order
+                                                        ? `Order - ${conv.order.status.replace(/_/g, " ")}`
+                                                        : conv.product
+                                                            ? `Inquiring about ${conv.product.name}`
+                                                            : "Started a conversation")}
                                             </p>
                                             {conv.unread_count > 0 && (
                                                 <span className="bg-[#008000] text-white text-[10px] font-bold w-5 h-5 flex items-center justify-center rounded-full flex-shrink-0">

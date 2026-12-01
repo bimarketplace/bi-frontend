@@ -122,6 +122,10 @@ export default function OrdersPage() {
           <h1 className="text-3xl font-bold text-zinc-950">Escrow orders</h1>
           <p className="mt-2 text-sm text-zinc-600">View order status and take the next available action.</p>
         </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <Link href="/wallet" className="rounded-full border border-zinc-200 px-4 py-2 text-sm font-semibold text-zinc-700 hover:bg-zinc-50">
+          My wallet
+        </Link>
         <div className="flex rounded-full border border-zinc-200 p-1" role="group" aria-label="Order role">
           {(["buyer", "seller"] as const).map((nextRole) => (
             <button
@@ -134,6 +138,7 @@ export default function OrdersPage() {
               {nextRole === "buyer" ? "Purchases" : "Sales"}
             </button>
           ))}
+          </div>
         </div>
       </div>
 
@@ -181,6 +186,14 @@ export default function OrdersPage() {
                 </div>
 
                 <div className="mt-5 flex flex-wrap gap-3">
+                  {order.conversation_id !== null && (
+                    <Link
+                      href={`/chat/${order.conversation_id}`}
+                      className="rounded-full border border-emerald-200 px-5 py-2.5 text-sm font-semibold text-[#008000] hover:bg-emerald-50"
+                    >
+                      Open transaction chat
+                    </Link>
+                  )}
                   {role === "seller" && order.status === "paid" && (
                     <button
                       type="button"

@@ -196,6 +196,20 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
                     <MessagePushNotifications compact />
                 </header>
 
+                {conversation.order && (
+                    <Link
+                        href="/orders"
+                        className="shrink-0 border-b border-zinc-200 bg-emerald-50 px-4 py-2 text-xs text-emerald-950"
+                    >
+                        <span className="font-semibold">
+                            Transaction {conversation.order.id.slice(0, 8)}
+                        </span>
+                        <span className="ml-2 capitalize">
+                            {conversation.order.status.replace(/_/g, " ")}
+                        </span>
+                    </Link>
+                )}
+
                 {conversation.product && (
                     <div className="shrink-0 border-b border-zinc-200 bg-white px-3 py-2">
                         <div className="flex items-center justify-between gap-3">
@@ -232,7 +246,8 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
 
                 <div className="min-h-0 flex-1 overflow-y-auto bg-white p-3">
                     {messages.map((msg, index) => {
-                        const isMe = msg.sender.username === currentUsername;
+                        const isSystem = msg.kind === "SYSTEM" || !msg.sender;
+                        const isMe = msg.sender?.username === currentUsername;
                         const showDateDivider = index === 0 || new Date(messages[index - 1].created_at).toDateString() !== new Date(msg.created_at).toDateString();
 
                         return (
@@ -242,18 +257,20 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
                                         {formatDividerDate(msg.created_at)}
                                     </div>
                                 )}
-                                <div className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
-                                    <div className={`max-w-[80%] ${isMe ? 'items-end' : 'items-start'}`}>
+                                <div className={`flex ${isSystem ? 'justify-center' : isMe ? 'justify-end' : 'justify-start'}`}>
+                                    <div className={`max-w-[80%] ${isSystem ? 'items-center' : isMe ? 'items-end' : 'items-start'}`}>
                                         <div
                                             className={`inline-block rounded-[28px] px-4 py-3 text-[15px] leading-snug ${
-                                                isMe
+                                                isSystem
+                                                    ? 'bg-amber-50 text-amber-950 text-center'
+                                                    : isMe
                                                     ? 'bg-[#dfe6df] text-zinc-900 rounded-br-lg'
                                                     : 'bg-[#16a34a] text-white rounded-bl-lg'
                                             }`}
                                         >
                                             {msg.body}
                                         </div>
-                                        <div className={`mt-1 text-[10px] font-medium text-zinc-500 ${isMe ? 'text-right' : 'text-left'}`}>
+                                        <div className={`mt-1 text-[10px] font-medium text-zinc-500 ${isSystem ? 'text-center' : isMe ? 'text-right' : 'text-left'}`}>
                                             {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                         </div>
                                     </div>

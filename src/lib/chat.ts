@@ -25,9 +25,10 @@ export interface ProductSummary {
 
 export interface Message {
     id: number;
-    sender: User;
+    sender: User | null;
     body: string;
     is_read: boolean;
+    kind: "USER" | "SYSTEM" | "EVIDENCE" | "DECISION";
     created_at: string;
 }
 
@@ -35,6 +36,11 @@ export interface Conversation {
     id: number;
     participants: User[];
     product?: ProductSummary;
+    order?: {
+        id: string;
+        status: string;
+        amount_kobo: number;
+    } | null;
     last_message?: Message;
     unread_count: number;
     updated_at: string;
