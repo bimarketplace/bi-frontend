@@ -3,9 +3,9 @@
 import React, { createContext, useContext, useMemo, useState, useSyncExternalStore } from "react";
 import { Product } from "@/lib/products";
 
-type CartProduct = Pick<Product, "id" | "name" | "price" | "image_url">;
+export type CartProduct = Pick<Product, "id" | "name" | "price" | "image_url">;
 
-interface CartItem {
+export interface CartItem {
   product: CartProduct;
   quantity: number;
 }
@@ -70,6 +70,7 @@ interface CartContextType {
   isReady: boolean;
   isCartOpen: boolean;
   addToCart: (product: CartProduct, quantity?: number) => void;
+  replaceItems: (items: CartItem[]) => void;
   removeFromCart: (productId: number) => void;
   clearCart: () => void;
   openCart: () => void;
@@ -147,6 +148,7 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
         isReady,
         isCartOpen,
         addToCart,
+        replaceItems: saveCart,
         removeFromCart,
         clearCart,
         openCart: () => setIsCartOpen(true),

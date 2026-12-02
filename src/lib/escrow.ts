@@ -139,14 +139,38 @@ export const mergeGuestCart = async (
 ) => {
   const storageKey = `biMarketplace.escrowCartMerge.${accountKey}`;
   const pendingMerge = localStorage.getItem(storageKey);
-  let targetItems: Array<{ product_id: number; quantity: number }>;
+  const guestTargets = guestItems
+    .map(({ product, quantity }) => ({
+      product_id: product.id,
+      quantity,
+    }))
+    .sort((left, right) => left.product_id - right.product_id);
+  const signature = (items: CartTargetItem[]) => JSON.stringify(items);
+  const guestSignature = signature(guestTargets);
+  let targetItems: CartTargetItem[];
 
   if (pendingMerge) {
     const saved: unknown = JSON.parse(pendingMerge);
-    if (!Array.isArray(saved) || !saved.every(isCartTargetItem)) {
+    if (Array.isArray(saved) && saved.every(isCartTargetItem)) {
+      targetItems = saved;
+    } else if (
+      typeof saved === "object" &&
+      saved !== null &&
+      "targetItems" in saved &&
+      Array.isArray(saved.targetItems) &&
+      saved.targetItems.every(isCartTargetItem) &&
+      "sourceSignature" in saved &&
+      typeof saved.sourceSignature === "string"
+    ) {
+      const savedTargetItems = saved.targetItems;
+      targetItems =
+        saved.sourceSignature === guestSignature ||
+        signature(savedTargetItems) === guestSignature
+          ? savedTargetItems
+          : guestTargets;
+    } else {
       throw new Error("Saved cart merge data is invalid. Please contact support.");
     }
-    targetItems = saved;
   } else {
     const currentCart = await getEscrowCart(token);
     const quantities = new Map(
@@ -161,9 +185,13 @@ export const mergeGuestCart = async (
     targetItems = Array.from(quantities, ([product_id, quantity]) => ({
       product_id,
       quantity,
-    }));
-    localStorage.setItem(storageKey, JSON.stringify(targetItems));
+    })).sort((left, right) => left.product_id - right.product_id);
   }
+
+  localStorage.setItem(
+    storageKey,
+    JSON.stringify({ sourceSignature: guestSignature, targetItems }),
+  );
 
   try {
     return await replaceEscrowCart(token, targetItems);

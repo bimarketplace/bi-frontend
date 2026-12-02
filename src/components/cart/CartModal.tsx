@@ -3,11 +3,13 @@
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import { Cancel01Icon, ShoppingBasket01Icon, Delete01Icon } from "hugeicons-react";
-import { useCart } from "@/context/CartContext";
 import toast from "react-hot-toast";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { useCart } from "@/context/CartContext";
+import type { CartItem } from "@/context/CartContext";
+import type { EscrowCartItem } from "@/lib/escrow";
 import {
   clearGuestCartMerge,
   createEscrowCheckout,
@@ -16,10 +18,41 @@ import {
 
 const CHECKOUT_IDEMPOTENCY_KEY = "biMarketplace.escrowCheckoutIdempotencyKey";
 
+const cartMatchesServer = (items: CartItem[], serverItems: EscrowCartItem[]) =>
+  items.length === serverItems.length &&
+  serverItems.every((serverItem) => {
+    const item = items.find(({ product }) => product.id === serverItem.product_id);
+    return (
+      item !== undefined &&
+      item.quantity === serverItem.quantity &&
+      item.product.name === serverItem.title &&
+      Math.round(Number(item.product.price) * 100) === serverItem.unit_price_kobo
+    );
+  });
+
+const mapServerCartItems = (
+  serverItems: EscrowCartItem[],
+  currentItems: CartItem[],
+): CartItem[] =>
+  serverItems.map((serverItem) => {
+    const existing = currentItems.find(
+      ({ product }) => product.id === serverItem.product_id,
+    );
+    return {
+      product: {
+        id: serverItem.product_id,
+        name: serverItem.title,
+        price: serverItem.unit_price,
+        image_url: existing?.product.image_url,
+      },
+      quantity: serverItem.quantity,
+    };
+  });
+
 const CartModal = ({ onClose }: { onClose: () => void }) => {
   const { data: session, status: sessionStatus } = useSession();
   const router = useRouter();
-  const { items, isReady, removeFromCart, clearCart, itemCount } = useCart();
+  const { items, isReady, replaceItems, removeFromCart, clearCart, itemCount } = useCart();
   const [isOpening, setIsOpening] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -54,8 +87,36 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
       router.push(`/auth/login?callbackUrl=${encodeURIComponent(window.location.href)}`);
       return;
     }
+    const accountKey = session.user?.email;
+    if (!accountKey) {
+      toast.error("Your account needs an email address before checkout.");
+      return;
+    }
+
     if (step === "cart") {
-      setStep("delivery");
+      setIsSubmitting(true);
+      const toastId = toast.loading("Checking your cart and current prices...");
+      try {
+        const serverCart = await mergeGuestCart(session.access_token, accountKey, items);
+        if (!cartMatchesServer(items, serverCart.items)) {
+          replaceItems(mapServerCartItems(serverCart.items, items));
+          toast.error(
+            "Your cart was updated with current items and prices. Review it before continuing.",
+            { id: toastId, duration: 6000 },
+          );
+        } else {
+          toast.dismiss(toastId);
+          setStep("delivery");
+        }
+      } catch (error) {
+        console.error("Failed to sync cart prices:", error);
+        toast.error(
+          error instanceof Error ? error.message : "Unable to refresh your cart.",
+          { id: toastId, duration: 6000 },
+        );
+      } finally {
+        setIsSubmitting(false);
+      }
       return;
     }
     if (!delivery.full_name.trim() || !delivery.address.trim() || !delivery.phone.trim()) {
@@ -63,16 +124,20 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
       return;
     }
 
-    const accountKey = session.user?.email;
-    if (!accountKey) {
-      toast.error("Your account needs an email address before checkout.");
-      return;
-    }
-
     setIsSubmitting(true);
     const toastId = toast.loading("Checking your wallet and placing the order...");
     try {
-      await mergeGuestCart(session.access_token, accountKey, items);
+      const serverCart = await mergeGuestCart(session.access_token, accountKey, items);
+      if (!cartMatchesServer(items, serverCart.items)) {
+        replaceItems(mapServerCartItems(serverCart.items, items));
+        setStep("cart");
+        toast.error(
+          "Your cart or prices changed. Review the updated cart before paying.",
+          { id: toastId, duration: 6000 },
+        );
+        setIsSubmitting(false);
+        return;
+      }
 
       const cartSignature = JSON.stringify(
         items
