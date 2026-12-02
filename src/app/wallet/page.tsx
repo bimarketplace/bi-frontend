@@ -197,7 +197,7 @@ export default function WalletPage() {
             preserveAspectRatio="xMidYMid slice"
             className="pointer-events-none absolute inset-0 h-full w-full"
           >
-            <g fill="none" stroke="white" strokeOpacity=".16" strokeWidth="1">
+            <g id="wallet-balance-contours" fill="none" stroke="white" strokeOpacity=".16" strokeWidth="1">
               <path d="M-15 32C4 8 42 5 66 20s31 39 15 54-45 8-53 27 17 37 7 56-37 19-57 2" />
               <path d="M-7 32C11 15 39 14 58 25s23 28 11 41-38 10-47 29 15 31 7 47-29 17-44 4" />
               <path d="M2 37C18 23 39 22 52 31s16 21 7 31-31 13-39 29 12 25 6 37-22 14-35 5" />
@@ -209,6 +209,21 @@ export default function WalletPage() {
               <path d="M275-10C262 5 272 17 291 18s33-14 48-6 15 20 2 31-36 8-42 25 17 26 6 40-34 15-48 30" />
               <path d="M353-10C337 6 348 22 367 22s32-13 47-5 19 23 5 34-38 8-43 25 17 26 7 40-33 13-46 28" />
             </g>
+            <use
+              href="#wallet-balance-contours"
+              transform="translate(200 75) scale(.94) translate(-200 -75)"
+              opacity=".65"
+            />
+            <use
+              href="#wallet-balance-contours"
+              transform="translate(200 75) scale(.88) translate(-200 -75)"
+              opacity=".48"
+            />
+            <use
+              href="#wallet-balance-contours"
+              transform="translate(200 75) scale(.82) translate(-200 -75)"
+              opacity=".35"
+            />
           </svg>
           <span className="relative flex items-center gap-1 text-[14px] font-normal text-white/90">
             Available Balance
