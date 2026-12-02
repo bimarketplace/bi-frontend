@@ -18,6 +18,7 @@ import type { EscrowCartItem } from "@/lib/escrow";
 import {
   clearGuestCartMerge,
   createEscrowCheckout,
+  getWallet,
   mergeGuestCart,
 } from "@/lib/escrow";
 
@@ -32,6 +33,20 @@ const formatNaira = (amount: number) =>
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(amount);
+
+const groupItemsBySeller = (items: CartItem[]) => {
+  const groups = new Map<string, CartItem[]>();
+  for (const item of items) {
+    const sellerName = item.product.seller?.username || "Marketplace seller";
+    const group = groups.get(sellerName) || [];
+    group.push(item);
+    groups.set(sellerName, group);
+  }
+  return Array.from(groups, ([sellerName, sellerItems]) => ({
+    sellerName,
+    items: sellerItems,
+  }));
+};
 
 const cartMatchesServer = (items: CartItem[], serverItems: EscrowCartItem[]) =>
   items.length === serverItems.length &&
@@ -85,6 +100,10 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
   const [isClosing, setIsClosing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [step, setStep] = useState<"cart" | "delivery">("cart");
+  const [walletBalanceKobo, setWalletBalanceKobo] = useState<number | null>(null);
+  const [isAddressEditing, setIsAddressEditing] = useState(true);
+  const [isNotesEditing, setIsNotesEditing] = useState(false);
+  const [showPaymentInfo, setShowPaymentInfo] = useState(false);
   const [delivery, setDelivery] = useState({
     full_name: "",
     address: "",
@@ -134,6 +153,9 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
           );
         } else {
           replaceItems(mapServerCartItems(serverCart.items, items));
+          const wallet = await getWallet(session.access_token);
+          setWalletBalanceKobo(wallet.available_kobo);
+          setIsAddressEditing(true);
           toast.dismiss(toastId);
           setStep("delivery");
         }
@@ -241,7 +263,7 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
             <ArrowLeft02Icon size={18} strokeWidth={1.8} />
           </button>
           <h3 className="text-[20px] font-semibold text-black">
-            {step === "cart" ? `Cart (${itemCount})` : "Delivery details"}
+            {step === "cart" ? `Cart (${itemCount})` : "Checkout"}
           </h3>
         </div>
 
@@ -346,60 +368,145 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
               );
             })
           ) : (
-            <div className="flex flex-col gap-5">
+            <div className="flex flex-col gap-5 px-5 pb-5 pt-5 sm:px-2">
               <button
                 type="button"
                 onClick={() => setStep("cart")}
-                className="self-start text-sm font-semibold text-[#008000]"
+                className="hidden self-start text-sm font-semibold text-[#008000] sm:block"
               >
                 Back to cart
               </button>
-              <h4 className="text-lg font-bold text-zinc-900">Delivery details</h4>
-              <label className="space-y-1 text-sm font-semibold text-zinc-700">
-                Full name
-                <input
-                  autoComplete="name"
-                  value={delivery.full_name}
-                  onChange={(event) => setDelivery({ ...delivery, full_name: event.target.value })}
-                  className="w-full rounded-xl border border-zinc-200 px-4 py-3 font-normal"
-                />
-              </label>
-              <label className="space-y-1 text-sm font-semibold text-zinc-700">
-                Delivery address
-                <textarea
-                  autoComplete="street-address"
-                  value={delivery.address}
-                  onChange={(event) => setDelivery({ ...delivery, address: event.target.value })}
-                  className="w-full rounded-xl border border-zinc-200 px-4 py-3 font-normal"
-                  rows={3}
-                />
-              </label>
-              <label className="space-y-1 text-sm font-semibold text-zinc-700">
-                Phone number
-                <input
-                  type="tel"
-                  autoComplete="tel"
-                  value={delivery.phone}
-                  onChange={(event) => setDelivery({ ...delivery, phone: event.target.value })}
-                  className="w-full rounded-xl border border-zinc-200 px-4 py-3 font-normal"
-                />
-              </label>
-              <label className="space-y-1 text-sm font-semibold text-zinc-700">
-                Delivery notes (optional)
-                <textarea
-                  value={delivery.notes}
-                  onChange={(event) => setDelivery({ ...delivery, notes: event.target.value })}
-                  className="w-full rounded-xl border border-zinc-200 px-4 py-3 font-normal"
-                  rows={2}
-                />
-              </label>
-              <p className="text-sm text-zinc-600">
-                Purchases are paid from your wallet balance.{" "}
-                <Link href="/wallet" onClick={handleClose} className="font-semibold text-[#008000] underline">
-                  Add funds
-                </Link>{" "}
-                before continuing if needed.
-              </p>
+              <section className="border-b border-[#ededed] pb-6">
+                <h4 className="text-[18px] font-semibold text-[#111]">Delivery Address</h4>
+                {isAddressEditing ? (
+                  <div className="mt-4 flex flex-col gap-3">
+                    <input
+                      autoComplete="name"
+                      aria-label="Full name"
+                      placeholder="Full name"
+                      value={delivery.full_name}
+                      onChange={(event) => setDelivery({ ...delivery, full_name: event.target.value })}
+                      className="w-full rounded-full border border-[#e2e2e2] bg-[#fafafa] px-[15px] py-[13px] text-[14px] font-normal text-[#444] outline-none focus:border-[#008000]"
+                    />
+                    <textarea
+                      autoComplete="street-address"
+                      aria-label="Delivery address"
+                      placeholder="Street address, city, state"
+                      value={delivery.address}
+                      onChange={(event) => setDelivery({ ...delivery, address: event.target.value })}
+                      className="min-h-[52px] w-full resize-none rounded-[28px] border border-[#e2e2e2] bg-[#fafafa] px-[15px] py-[14px] text-[14px] font-normal text-[#444] outline-none focus:border-[#008000]"
+                      rows={1}
+                    />
+                    <input
+                      type="tel"
+                      autoComplete="tel"
+                      aria-label="Phone number"
+                      placeholder="Phone number"
+                      value={delivery.phone}
+                      onChange={(event) => setDelivery({ ...delivery, phone: event.target.value })}
+                      className="w-full rounded-full border border-[#e2e2e2] bg-[#fafafa] px-[15px] py-[13px] text-[14px] font-normal text-[#444] outline-none focus:border-[#008000]"
+                    />
+                    {isNotesEditing && (
+                      <textarea
+                        aria-label="Delivery notes"
+                        placeholder="Delivery notes (optional)"
+                        value={delivery.notes}
+                        onChange={(event) => setDelivery({ ...delivery, notes: event.target.value })}
+                        className="w-full rounded-xl border border-[#e2e2e2] bg-[#fafafa] px-[15px] py-3 text-[14px] font-normal text-[#444] outline-none focus:border-[#008000]"
+                        rows={2}
+                      />
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setIsNotesEditing((editing) => !editing)}
+                      className="self-start text-[14px] font-medium text-[#008000]"
+                    >
+                      {isNotesEditing ? "Hide delivery notes" : "Add delivery notes (optional)"}
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="mt-4 rounded-full border border-[#e2e2e2] bg-[#fafafa] px-[15px] py-[13px] text-[14px] text-[#444]">
+                      {delivery.address}
+                    </div>
+                    <p className="mt-2 px-1 text-[12px] text-[#777]">
+                      {delivery.full_name} · {delivery.phone}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setIsAddressEditing(true)}
+                      className="mt-3 text-[14px] font-medium text-[#008000]"
+                    >
+                      Change Delivery Address
+                    </button>
+                  </>
+                )}
+                {isAddressEditing && delivery.full_name.trim() && delivery.address.trim() && delivery.phone.trim() && (
+                  <button
+                    type="button"
+                    onClick={() => setIsAddressEditing(false)}
+                    className="mt-3 text-[14px] font-medium text-[#008000]"
+                  >
+                    Save Delivery Address
+                  </button>
+                )}
+              </section>
+
+              <section className="border-b border-[#ededed] pb-6">
+                <h4 className="text-[18px] font-semibold text-[#111]">Payment Method</h4>
+                <div className="mt-4 flex min-h-[70px] items-center gap-4 rounded-full border border-[#e2e2e2] bg-[#fafafa] px-4 py-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e7f7e7] text-[#008000]">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none">
+                      <path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h11A2.5 2.5 0 0 1 20 8.5v7a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 15.5v-7Z" stroke="currentColor" strokeWidth="1.5" />
+                      <path d="M4 10h16" stroke="currentColor" strokeWidth="1.5" />
+                    </svg>
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[14px] font-medium text-[#444]">BI Marketplace Wallet</span>
+                    <span className="mt-1 block text-[13px] text-[#777]">
+                      Balance: {walletBalanceKobo === null ? "Loading..." : formatNaira(walletBalanceKobo)}
+                    </span>
+                  </span>
+                </div>
+                {walletBalanceKobo !== null && walletBalanceKobo < Math.round(totalPrice * 100) && (
+                  <p className="mt-2 text-[12px] text-[#9a5600]">
+                    Your balance is too low.{" "}
+                    <Link href="/wallet" onClick={handleClose} className="font-semibold text-[#008000] underline">
+                      Add money
+                    </Link>
+                  </p>
+                )}
+              </section>
+
+              <section className="pb-2">
+                <h4 className="text-[18px] font-semibold text-[#111]">Delivery Package &amp; Estimates</h4>
+                <div className="mt-5 flex flex-col gap-6">
+                  {groupItemsBySeller(items).map((group) => (
+                    <div key={group.sellerName}>
+                      <p className="mb-4 text-[14px] text-[#444]">Vendor: {group.sellerName}</p>
+                      <div className="flex flex-col gap-4">
+                        {group.items.map((item) => (
+                          <div key={item.product.id} className="flex gap-[13px]">
+                            <div className="relative h-[70px] w-[84px] shrink-0 overflow-hidden rounded-md bg-[#f5f5f5]">
+                              <Image
+                                src={item.product.image_url || "/assets/images/placeholder.png"}
+                                alt={item.product.name}
+                                fill
+                                className="object-cover"
+                              />
+                            </div>
+                            <div className="min-w-0 flex-1 text-[14px] leading-5 text-[#222]">
+                              <p className="font-medium">{item.product.name} (x{item.quantity})</p>
+                              <p className="mt-1">Estimated delivery: Confirmed by vendor</p>
+                              <p className="mt-2 text-[#555]">Delivery fee is paid on delivery.</p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
             </div>
           )}
         </div>
@@ -407,9 +514,30 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
         {/* Footer */}
         {items.length > 0 && (
           <div className="mt-auto shrink-0 border-t border-[#dedede] bg-white px-5 pb-5 pt-5 sm:p-6">
-            <div className="mb-7 flex items-center justify-between">
-              <span className="text-[18px] font-semibold text-[#111]">Total:</span>
+            <div className="relative mb-7 flex items-center justify-between border-y border-[#ededed] py-3">
+              <span className="flex items-center gap-2 text-[18px] font-semibold text-[#111]">
+                {step === "cart" ? "Total:" : "Total to Pay"}
+                {step === "delivery" && (
+                  <button
+                    type="button"
+                    onClick={() => setShowPaymentInfo((shown) => !shown)}
+                    aria-label="About escrow and delivery fees"
+                    aria-expanded={showPaymentInfo}
+                    className="text-[#111]"
+                  >
+                    <svg aria-hidden="true" viewBox="0 0 20 20" className="h-[15px] w-[15px]" fill="none">
+                      <circle cx="10" cy="10" r="7.5" stroke="currentColor" strokeWidth="1.5" />
+                      <path d="M10 9v4m0-6h.01" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                    </svg>
+                  </button>
+                )}
+              </span>
               <span className="text-[20px] font-bold text-[#111]">{formatNaira(totalPrice)}</span>
+              {showPaymentInfo && step === "delivery" && (
+                <p role="status" className="absolute bottom-full left-0 z-10 mb-2 max-w-[250px] rounded-xl bg-black px-3 py-2 text-[11px] leading-4 text-white shadow-lg">
+                  Your item payment is held safely in escrow until you confirm delivery. Delivery fees are paid separately to the rider.
+                </p>
+              )}
             </div>
             <button 
               onClick={handleCheckout}
@@ -420,13 +548,13 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
                 ? "Processing..."
                 : step === "cart"
                   ? `Checkout (${itemCount} Items)`
-                  : "Pay from wallet"}
+                  : `Pay ${formatNaira(totalPrice)}`}
             </button>
-            <p className="mt-7 text-center text-[14px] text-[#c5c5c5]">
-              {step === "cart"
-                ? "Delivery fees will be paid on delivery."
-                : "Purchases are paid from your wallet. Delivery fees will be paid on delivery."}
-            </p>
+            {step === "cart" && (
+              <p className="mt-7 text-center text-[14px] text-[#c5c5c5]">
+                Delivery fees will be paid on delivery.
+              </p>
+            )}
           </div>
         )}
       </div>
