@@ -20,6 +20,12 @@ const formatNaira = (kobo: number) =>
     maximumFractionDigits: 2,
   }).format(kobo / 100);
 
+const formatTopUpStatus = (status: WalletData["topups"][number]["status"]) => {
+  if (status === "created") return "payment setup pending";
+  if (status === "initializing") return "preparing payment";
+  return status.replace(/_/g, " ");
+};
+
 const parseNairaToKobo = (value: string) => {
   const trimmed = value.trim();
   if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) return null;
@@ -134,7 +140,7 @@ export default function WalletPage() {
         localStorage.removeItem(TOP_UP_KEY);
         window.location.assign(topup.authorization_url);
       } else {
-        throw new Error("Payment setup is still processing. Please retry shortly.");
+        throw new Error("Payment setup is still pending. No funds have been added yet. Please try again shortly.");
       }
     } catch (submitError) {
       console.error("Failed to start wallet top-up:", submitError);
@@ -219,7 +225,7 @@ export default function WalletPage() {
         </button>
       </div>
 
-      {error && <p role="alert" className="mx-5 mt-3 text-xs text-red-700">{error}</p>}
+      {error && !isAddMoneyOpen && <p role="alert" className="mx-5 mt-3 text-xs text-red-700">{error}</p>}
       {notice && <p role="status" className="mx-5 mt-3 text-xs text-zinc-600">{notice}</p>}
 
       <div className="mx-5 mt-[14px] border-t border-[#f0f0f0]" />
@@ -245,7 +251,7 @@ export default function WalletPage() {
                 </span>
                 <span className="text-right">
                   <span className="block font-semibold text-zinc-900">{formatNaira(topup.amount_kobo)}</span>
-                  <span className="mt-1 block capitalize text-[10px] text-zinc-500">{topup.status.replace(/_/g, " ")}</span>
+                  <span className="mt-1 block capitalize text-[10px] text-zinc-500">{formatTopUpStatus(topup.status)}</span>
                 </span>
               </li>
             ))}
