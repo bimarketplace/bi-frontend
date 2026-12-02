@@ -6,6 +6,8 @@ export interface EscrowCartItem {
   product_id: number;
   title: string;
   seller_id: number;
+  seller_username: string;
+  seller_avatar_url: string | null;
   quantity: number;
   unit_price: string;
   unit_price_kobo: number;

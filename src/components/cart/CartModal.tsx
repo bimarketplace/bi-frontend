@@ -2,7 +2,12 @@
 
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
-import { Cancel01Icon, ShoppingBasket01Icon, Delete01Icon } from "hugeicons-react";
+import {
+  ArrowLeft02Icon,
+  Cancel01Icon,
+  ShoppingBasket01Icon,
+  Delete01Icon,
+} from "hugeicons-react";
 import toast from "react-hot-toast";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
@@ -17,6 +22,16 @@ import {
 } from "@/lib/escrow";
 
 const CHECKOUT_IDEMPOTENCY_KEY = "biMarketplace.escrowCheckoutIdempotencyKey";
+
+const parseNairaPrice = (price: string) => Number(price.replace(/,/g, ""));
+
+const formatNaira = (amount: number) =>
+  new Intl.NumberFormat("en-NG", {
+    style: "currency",
+    currency: "NGN",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(amount);
 
 const cartMatchesServer = (items: CartItem[], serverItems: EscrowCartItem[]) =>
   items.length === serverItems.length &&
@@ -44,6 +59,11 @@ const mapServerCartItems = (
         name: serverItem.title,
         price: serverItem.unit_price,
         image_url: existing?.product.image_url,
+        seller: {
+          username: serverItem.seller_username,
+          avatar_url: serverItem.seller_avatar_url,
+          avatar: existing?.product.seller?.avatar,
+        },
       },
       quantity: serverItem.quantity,
     };
@@ -52,7 +72,15 @@ const mapServerCartItems = (
 const CartModal = ({ onClose }: { onClose: () => void }) => {
   const { data: session, status: sessionStatus } = useSession();
   const router = useRouter();
-  const { items, isReady, replaceItems, removeFromCart, clearCart, itemCount } = useCart();
+  const {
+    items,
+    isReady,
+    replaceItems,
+    removeFromCart,
+    updateQuantity,
+    clearCart,
+    itemCount,
+  } = useCart();
   const [isOpening, setIsOpening] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -76,7 +104,7 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
   };
 
   const totalPrice = items.reduce(
-    (acc, item) => acc + parseFloat(item.product.price || "0") * item.quantity,
+    (acc, item) => acc + parseNairaPrice(item.product.price || "0") * item.quantity,
     0
   );
 
@@ -105,6 +133,7 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
             { id: toastId, duration: 6000 },
           );
         } else {
+          replaceItems(mapServerCartItems(serverCart.items, items));
           toast.dismiss(toastId);
           setStep("delivery");
         }
@@ -193,22 +222,30 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
     <div className="fixed inset-0 z-[110] flex items-end sm:items-stretch sm:justify-end overflow-hidden">
       {/* Backdrop */}
       <div 
-        className={`absolute inset-0 bg-[#008000]/5 backdrop-blur-sm transition-opacity duration-300 ${isClosing ? 'opacity-0' : 'opacity-100'}`}
+        className={`absolute inset-0 hidden bg-black/30 backdrop-blur-sm transition-opacity duration-300 sm:block ${isClosing ? 'opacity-0' : 'opacity-100'}`}
         onClick={handleClose}
       />
       
       {/* Drawer */}
       <div 
-        className={`relative w-full sm:w-[400px] bg-white h-[90vh] sm:h-full shadow-2xl transition-transform duration-300 ease-out flex flex-col
+        className={`relative flex h-[100dvh] w-full flex-col bg-white pt-[env(safe-area-inset-top)] shadow-2xl transition-transform duration-300 ease-out sm:h-full sm:w-[400px] sm:pt-0
           ${(!isOpening || isClosing) ? 'translate-y-full sm:translate-x-full' : 'translate-y-0 sm:translate-x-0'}`}
       >
-        {/* Mobile Handle */}
-        <div className="sm:hidden w-full flex justify-center py-3 shrink-0">
-          <div className="w-12 h-1.5 bg-gray-300 rounded-full" />
+        <div className="flex h-[60px] shrink-0 items-center gap-3 border-b border-[#e5e5e5] px-5 sm:hidden">
+          <button
+            type="button"
+            onClick={() => step === "cart" ? handleClose() : setStep("cart")}
+            aria-label={step === "cart" ? "Close cart" : "Back to cart"}
+            className="text-black"
+          >
+            <ArrowLeft02Icon size={18} strokeWidth={1.8} />
+          </button>
+          <h3 className="text-[20px] font-semibold text-black">
+            {step === "cart" ? `Cart (${itemCount})` : "Delivery details"}
+          </h3>
         </div>
 
-        {/* Header */}
-        <div className="p-4 sm:p-6 flex items-center justify-between shrink-0">
+        <div className="hidden shrink-0 items-center justify-between p-4 sm:flex sm:p-6">
           <div className="flex items-center gap-3">
             <ShoppingBasket01Icon className="text-[#008000]" size={24} />
             <h3 className="text-xl font-bold text-gray-900">Your Cart ({itemCount})</h3>
@@ -222,38 +259,92 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-4">
+        <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-0 sm:p-4">
           {items.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full text-gray-500 gap-3">
               <ShoppingBasket01Icon size={48} className="opacity-20" />
               <p className="text-sm font-medium">Your cart is empty</p>
             </div>
           ) : step === "cart" ? (
-            items.map((item) => (
-              <div key={item.product.id} className="flex gap-4 p-3 bg-gray-50 rounded-xl border border-gray-100 group">
-                <div className="relative w-16 h-16 rounded-lg overflow-hidden shrink-0">
-                  <Image
-                    src={item.product.image_url || "/assets/images/placeholder.png"}
-                    alt={item.product.name}
-                    fill
-                    className="object-cover"
-                  />
-                </div>
-                <div className="flex-1 flex flex-col justify-center min-w-0">
-                  <h4 className="text-sm font-bold text-gray-900 truncate">{item.product.name}</h4>
-                  <p className="text-xs text-gray-500 font-medium">Qty: {item.quantity}</p>
-                  <p className="text-sm font-bold text-[#008000]">
-                    ₦{(parseFloat(item.product.price || "0") * item.quantity).toLocaleString()}
-                  </p>
-                </div>
-                <button 
-                  onClick={() => removeFromCart(item.product.id)}
-                  className="p-2 text-red-500 hover:bg-red-50 rounded-full transition-colors self-center"
+            items.map((item) => {
+              const seller = item.product.seller;
+              const sellerAvatar = seller?.avatar_url || seller?.avatar;
+              return (
+                <div
+                  key={item.product.id}
+                  className="flex gap-[14px] border-b border-[#e5e5e5] px-5 py-5 sm:gap-4 sm:rounded-xl sm:border sm:border-gray-100 sm:bg-gray-50 sm:p-3"
                 >
-                  <Delete01Icon size={18} />
-                </button>
-              </div>
-            ))
+                  <div className="relative h-[84px] w-[84px] shrink-0 overflow-hidden rounded-md bg-[#f5f5f5] sm:h-16 sm:w-16">
+                    <Image
+                      src={item.product.image_url || "/assets/images/placeholder.png"}
+                      alt={item.product.name}
+                      fill
+                      className="object-cover"
+                    />
+                  </div>
+                  <div className="flex min-w-0 flex-1 flex-col justify-between">
+                    <div className="flex min-w-0 items-start justify-between gap-2">
+                      <h4 className="truncate text-[14px] font-semibold leading-5 text-[#111]">
+                        {item.product.name}
+                      </h4>
+                      <button
+                        type="button"
+                        onClick={() => removeFromCart(item.product.id)}
+                        aria-label={`Remove ${item.product.name} from cart`}
+                        className="-mr-1 -mt-1 shrink-0 rounded-full p-1 text-red-500 transition-colors hover:bg-red-50"
+                      >
+                        <Delete01Icon size={18} />
+                      </button>
+                    </div>
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      {sellerAvatar ? (
+                        <Image
+                          src={sellerAvatar}
+                          alt=""
+                          width={20}
+                          height={20}
+                          className="h-5 w-5 shrink-0 rounded-full object-cover"
+                        />
+                      ) : (
+                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#e7e7e7] text-[9px] font-semibold text-[#666]">
+                          {seller?.username?.charAt(0).toUpperCase() || "S"}
+                        </span>
+                      )}
+                      <span className="truncate text-[11px] text-[#777]">
+                        {seller?.username || "Seller"}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="truncate text-[14px] text-[#888]">
+                        {formatNaira(parseNairaPrice(item.product.price || "0"))}
+                      </p>
+                      <div className="flex h-[36px] w-[96px] shrink-0 items-center justify-between rounded-full border border-[#d6d6d6] px-2">
+                        <button
+                          type="button"
+                          onClick={() => updateQuantity(item.product.id, item.quantity - 1)}
+                          disabled={item.quantity <= 1}
+                          aria-label={`Decrease ${item.product.name} quantity`}
+                          className="flex h-6 w-5 items-center justify-center text-[18px] font-light leading-none text-[#b8b8b8] disabled:cursor-not-allowed"
+                        >
+                          −
+                        </button>
+                        <span className="min-w-[16px] text-center text-[13px] text-[#111]">
+                          {item.quantity}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => updateQuantity(item.product.id, item.quantity + 1)}
+                          aria-label={`Increase ${item.product.name} quantity`}
+                          className="flex h-6 w-5 items-center justify-center text-[18px] font-light leading-none text-[#b8b8b8]"
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
           ) : (
             <div className="flex flex-col gap-5">
               <button
@@ -315,27 +406,27 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
 
         {/* Footer */}
         {items.length > 0 && (
-          <div className="p-4 sm:p-6 border-t border-[#f5f5f5] bg-white shrink-0 mt-auto">
-            <div className="flex justify-between items-center mb-4 px-1">
-              <span className="text-gray-500 text-xs font-bold tracking-wider uppercase">
-                {step === "cart" ? "Estimated subtotal" : "Estimated total"}
-              </span>
-              <span className="text-2xl font-black text-gray-900">₦{totalPrice.toLocaleString()}</span>
+          <div className="mt-auto shrink-0 border-t border-[#dedede] bg-white px-5 pb-5 pt-5 sm:p-6">
+            <div className="mb-7 flex items-center justify-between">
+              <span className="text-[18px] font-semibold text-[#111]">Total:</span>
+              <span className="text-[20px] font-bold text-[#111]">{formatNaira(totalPrice)}</span>
             </div>
             <button 
               onClick={handleCheckout}
               disabled={isSubmitting || !isReady || sessionStatus === "loading"}
-              className="w-full bg-[#008000] text-white py-5 rounded-[18px] font-black transition-all flex flex-col items-center justify-center gap-1 shadow-2xl shadow-[#008000]/20 hover:bg-[#006000] active:scale-[0.98] disabled:opacity-50"
+              className="flex h-[52px] w-full items-center justify-center rounded-full border border-black bg-[#008000] px-4 text-[14px] font-semibold text-white shadow-[0_3px_0_#000] transition-transform active:translate-y-0.5 disabled:opacity-50"
             >
-              <span className="uppercase tracking-widest text-[13px]">
-                {isSubmitting ? 'Processing...' : step === "cart" ? 'Enter delivery details' : 'Pay from wallet'}
-              </span>
-              {!isSubmitting && (
-                <span className="text-[10px] opacity-80 font-medium normal-case">
-                  Your wallet balance and product prices are verified at checkout.
-                </span>
-              )}
+              {isSubmitting
+                ? "Processing..."
+                : step === "cart"
+                  ? `Checkout (${itemCount} Items)`
+                  : "Pay from wallet"}
             </button>
+            <p className="mt-7 text-center text-[14px] text-[#c5c5c5]">
+              {step === "cart"
+                ? "Delivery fees will be paid on delivery."
+                : "Purchases are paid from your wallet. Delivery fees will be paid on delivery."}
+            </p>
           </div>
         )}
       </div>

@@ -3,7 +3,11 @@
 import React, { createContext, useContext, useMemo, useState, useSyncExternalStore } from "react";
 import { Product } from "@/lib/products";
 
-export type CartProduct = Pick<Product, "id" | "name" | "price" | "image_url">;
+type CartSeller = Pick<Product["seller"], "username" | "avatar" | "avatar_url">;
+
+export type CartProduct = Pick<Product, "id" | "name" | "price" | "image_url"> & {
+  seller?: CartSeller;
+};
 
 export interface CartItem {
   product: CartProduct;
@@ -19,9 +23,24 @@ interface StoredCartItem {
     name: string;
     price: string | number;
     image_url?: string | null;
+    seller?: CartSeller;
   };
   quantity: number;
 }
+
+const isStoredCartSeller = (value: unknown): value is CartSeller =>
+  typeof value === "object" &&
+  value !== null &&
+  "username" in value &&
+  typeof value.username === "string" &&
+  (!("avatar" in value) ||
+    typeof value.avatar === "string" ||
+    value.avatar === null ||
+    value.avatar === undefined) &&
+  (!("avatar_url" in value) ||
+    typeof value.avatar_url === "string" ||
+    value.avatar_url === null ||
+    value.avatar_url === undefined);
 
 const isStoredCartItem = (value: unknown): value is StoredCartItem => {
   if (typeof value !== "object" || value === null || !("product" in value) || !("quantity" in value)) {
@@ -42,7 +61,10 @@ const isStoredCartItem = (value: unknown): value is StoredCartItem => {
     (!("image_url" in product) ||
       typeof product.image_url === "string" ||
       product.image_url === null ||
-      product.image_url === undefined)
+      product.image_url === undefined) &&
+    (!("seller" in product) ||
+      product.seller === undefined ||
+      isStoredCartSeller(product.seller))
   );
 };
 
@@ -70,6 +92,7 @@ interface CartContextType {
   isReady: boolean;
   isCartOpen: boolean;
   addToCart: (product: CartProduct, quantity?: number) => void;
+  updateQuantity: (productId: number, quantity: number) => void;
   replaceItems: (items: CartItem[]) => void;
   removeFromCart: (productId: number) => void;
   clearCart: () => void;
@@ -101,6 +124,7 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
           name: product.name,
           price: String(product.price),
           image_url: product.image_url ?? undefined,
+          seller: product.seller,
         },
         quantity,
       }));
@@ -120,6 +144,13 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
       name: product.name,
       price: String(product.price),
       image_url: product.image_url ?? undefined,
+      seller: product.seller
+        ? {
+            username: product.seller.username,
+            avatar: product.seller.avatar,
+            avatar_url: product.seller.avatar_url,
+          }
+        : undefined,
     };
     const nextItems = existing
       ? items.map((item) =>
@@ -135,6 +166,18 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
     saveCart(items.filter((item) => item.product.id !== productId));
   };
 
+  const updateQuantity = (productId: number, quantity: number) => {
+    if (!Number.isInteger(quantity) || quantity < 1) {
+      throw new Error("Cart item quantity must be a positive integer.");
+    }
+    if (!items.some((item) => item.product.id === productId)) return;
+    saveCart(
+      items.map((item) =>
+        item.product.id === productId ? { ...item, quantity } : item,
+      ),
+    );
+  };
+
   const clearCart = () => {
     saveCart([]);
   };
@@ -148,6 +191,7 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
         isReady,
         isCartOpen,
         addToCart,
+        updateQuantity,
         replaceItems: saveCart,
         removeFromCart,
         clearCart,
