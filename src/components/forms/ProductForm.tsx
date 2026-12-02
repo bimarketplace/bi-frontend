@@ -9,6 +9,7 @@ import {
     File01Icon
 } from "hugeicons-react";
 import { Category, fetchCategories } from "@/lib/categories";
+import { formatMoneyInput } from "@/lib/money";
 
 interface ProductFormProps {
     initialData?: {
@@ -29,7 +30,7 @@ export default function ProductForm({ initialData, onSubmit, isLoading, submitTe
     const [imagePreview, setImagePreview] = useState<string | null>(initialData?.image_url || null);
     const [formData, setFormData] = useState({
         name: initialData?.name || '',
-        price: initialData?.price || '',
+        price: formatMoneyInput(initialData?.price || ''),
         description: initialData?.description || '',
         product_type: initialData?.product_type || 'physical',
         image: null as File | null,
@@ -153,12 +154,12 @@ export default function ProductForm({ initialData, onSubmit, isLoading, submitTe
                             <Money01Icon size={18} />
                         </div>
                         <input
-                            type="number"
-                            step="0.01"
+                            type="text"
+                            inputMode="decimal"
                             required
                             placeholder="0.00"
                             value={formData.price}
-                            onChange={(e) => setFormData({ ...formData, price: e.target.value })}
+                            onChange={(e) => setFormData({ ...formData, price: formatMoneyInput(e.target.value) })}
                             className="w-full pl-11 pr-4 py-3 bg-zinc-50 border border-zinc-100 rounded-xl focus:outline-none focus:ring-4 focus:ring-[#008000]/5 focus:bg-white focus:border-[#008000] transition-all font-medium text-sm"
                         />
                     </div>

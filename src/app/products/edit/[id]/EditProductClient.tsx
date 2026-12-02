@@ -15,6 +15,7 @@ import {
 } from "hugeicons-react";
 import Link from "next/link";
 import Image from "next/image";
+import { formatMoneyInput } from "@/lib/money";
 
 export default function EditProductPage({ params }: { params: Promise<{ id: string }> }) {
     const { id } = use(params);
@@ -42,7 +43,7 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
                 if (product) {
                     setFormData({
                         name: product.name,
-                        price: product.price,
+                        price: formatMoneyInput(product.price),
                         description: product.description,
                         product_type: product.product_type || 'physical',
                         image: null,
@@ -226,12 +227,12 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
                                         <Dollar01Icon size={20} />
                                     </div>
                                     <input
-                                        type="number"
-                                        step="0.01"
+                                        type="text"
+                                        inputMode="decimal"
                                         required
                                         placeholder="0.00"
                                         value={formData.price}
-                                        onChange={(e) => setFormData({ ...formData, price: e.target.value })}
+                                        onChange={(e) => setFormData({ ...formData, price: formatMoneyInput(e.target.value) })}
                                         className="w-full pl-12 pr-4 py-4 bg-zinc-50 border border-zinc-100 rounded-[16px] focus:outline-none focus:ring-4 focus:ring-primary-600/5 focus:bg-white focus:border-primary-600 transition-all font-medium text-sm"
                                     />
                                 </div>

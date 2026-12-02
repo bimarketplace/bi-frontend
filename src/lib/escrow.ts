@@ -55,9 +55,18 @@ export interface WalletTopUp {
   created_at: string;
 }
 
+export interface WalletTransaction {
+  reference: string;
+  title: string;
+  direction: "debit" | "credit";
+  amount_kobo: number;
+  created_at: string;
+}
+
 export interface Wallet {
   available_kobo: number;
   topups: WalletTopUp[];
+  transactions: WalletTransaction[];
 }
 
 interface CartTargetItem {

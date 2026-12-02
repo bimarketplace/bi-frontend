@@ -10,6 +10,7 @@ import {
   getWalletTopUp,
   Wallet as WalletData,
 } from "@/lib/escrow";
+import { formatMoneyInput, sanitizeMoneyValue } from "@/lib/money";
 
 const TOP_UP_KEY = "biMarketplace.walletTopUpIdempotencyKey";
 
@@ -20,14 +21,31 @@ const formatNaira = (kobo: number) =>
     maximumFractionDigits: 2,
   }).format(kobo / 100);
 
-const formatTopUpStatus = (status: WalletData["topups"][number]["status"]) => {
-  if (status === "created") return "payment setup pending";
-  if (status === "initializing") return "preparing payment";
-  return status.replace(/_/g, " ");
+const formatTransactionDate = (value: string) => {
+  const date = new Date(value);
+  const time = date.toLocaleTimeString("en-US", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+  const day = date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+  return `${time}, ${day}`;
 };
 
+const formatTransactionAmount = (kobo: number) =>
+  new Intl.NumberFormat("en-NG", {
+    style: "currency",
+    currency: "NGN",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }).format(kobo / 100);
+
 const parseNairaToKobo = (value: string) => {
-  const trimmed = value.trim();
+  const trimmed = sanitizeMoneyValue(value);
   if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) return null;
   const [whole, fraction = ""] = trimmed.split(".");
   const amount = Number(whole) * 100 + Number((fraction + "00").slice(0, 2));
@@ -171,7 +189,7 @@ export default function WalletPage() {
         <h1 className="text-[20px] font-semibold text-black">My Wallet</h1>
       </header>
 
-      <div className="mx-5 mt-3 flex h-[88px] flex-col items-center justify-center overflow-hidden rounded-[30px] bg-[#078a12] text-white">
+      <div className="mx-5 mt-4 flex h-[140px] flex-col items-center justify-center overflow-hidden rounded-[60px] bg-[#008000] text-white">
         <div className="relative flex h-full w-full flex-col items-center justify-center">
           <svg
             aria-hidden="true"
@@ -179,32 +197,33 @@ export default function WalletPage() {
             preserveAspectRatio="xMidYMid slice"
             className="pointer-events-none absolute inset-0 h-full w-full"
           >
-            <g fill="none" stroke="white" strokeOpacity=".12" strokeWidth="1">
-              <path d="M-25 34C20 8 49 58 92 31s72-16 102 2 47 27 81 4 74-23 150 8" />
-              <path d="M-25 42C20 16 49 66 92 39s72-16 102 2 47 27 81 4 74-23 150 8" />
-              <path d="M-25 50C20 24 49 74 92 47s72-16 102 2 47 27 81 4 74-23 150 8" />
-              <path d="M-25 58C20 32 49 82 92 55s72-16 102 2 47 27 81 4 74-23 150 8" />
-              <path d="M-25 66C20 40 49 90 92 63s72-16 102 2 47 27 81 4 74-23 150 8" />
-              <path d="M-25 92C20 66 49 116 92 89s72-16 102 2 47 27 81 4 74-23 150 8" />
-              <path d="M-25 100C20 74 49 124 92 97s72-16 102 2 47 27 81 4 74-23 150 8" />
-              <path d="M-25 108C20 82 49 132 92 105s72-16 102 2 47 27 81 4 74-23 150 8" />
-              <path d="M-25 116C20 90 49 140 92 113s72-16 102 2 47 27 81 4 74-23 150 8" />
+            <g fill="none" stroke="white" strokeOpacity=".16" strokeWidth="1">
+              <path d="M-15 32C4 8 42 5 66 20s31 39 15 54-45 8-53 27 17 37 7 56-37 19-57 2" />
+              <path d="M-7 32C11 15 39 14 58 25s23 28 11 41-38 10-47 29 15 31 7 47-29 17-44 4" />
+              <path d="M2 37C18 23 39 22 52 31s16 21 7 31-31 13-39 29 12 25 6 37-22 14-35 5" />
+              <path d="M78-15C59 6 73 23 96 24s37-13 57-5 24 28 8 42-46 6-51 26 22 34 8 53-45 14-58 30" />
+              <path d="M88-11C73 6 82 17 101 19s33-12 48-5 17 20 5 31-39 7-44 25 18 27 7 41-37 13-51 30" />
+              <path d="M172-12C153 7 166 27 190 26s39-16 58-6 22 29 4 43-45 5-51 25 20 33 7 52-41 16-57 31" />
+              <path d="M181-7C168 8 178 20 197 21s33-13 48-5 15 20 2 31-37 7-42 24 17 26 6 40-35 15-49 29" />
+              <path d="M266-16C248 4 262 24 285 23s39-17 58-7 22 29 3 43-44 7-50 26 20 32 7 51-40 17-55 33" />
+              <path d="M275-10C262 5 272 17 291 18s33-14 48-6 15 20 2 31-36 8-42 25 17 26 6 40-34 15-48 30" />
+              <path d="M353-10C337 6 348 22 367 22s32-13 47-5 19 23 5 34-38 8-43 25 17 26 7 40-33 13-46 28" />
             </g>
           </svg>
-          <span className="relative flex items-center gap-1 text-[10px] font-normal text-white/90">
+          <span className="relative flex items-center gap-1 text-[14px] font-normal text-white/90">
             Available Balance
             <svg aria-hidden="true" viewBox="0 0 24 24" className="h-3 w-3" fill="none">
               <path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z" stroke="currentColor" strokeWidth="1.5" />
               <circle cx="12" cy="12" r="2.5" stroke="currentColor" strokeWidth="1.5" />
             </svg>
           </span>
-          <span className="relative mt-1 text-[22px] font-bold leading-none">
+          <span className="relative mt-2 text-[36px] font-bold leading-none">
             {isLoading ? "Loading..." : formatNaira(wallet?.available_kobo ?? 0)}
           </span>
         </div>
       </div>
 
-      <div className="mx-7 mt-3 flex gap-3">
+      <div className="mx-9 mt-5 flex gap-5">
         <button
           type="button"
           onClick={() => {
@@ -212,14 +231,14 @@ export default function WalletPage() {
             setNotice("");
             setIsAddMoneyOpen(true);
           }}
-          className="inline-flex min-h-[42px] flex-1 items-center justify-center rounded-full border border-black bg-[#008000] px-4 text-sm font-semibold text-white shadow-[0_3px_0_#000] transition-transform active:translate-y-0.5"
+          className="inline-flex min-h-[52px] flex-1 items-center justify-center rounded-full border border-black bg-white px-4 text-sm font-semibold text-black shadow-[0_3px_0_#000] transition-transform active:translate-y-0.5"
         >
           Add Money
         </button>
         <button
           type="button"
           onClick={() => setNotice("Wallet withdrawals are not available yet.")}
-          className="inline-flex min-h-[42px] flex-1 items-center justify-center rounded-full border border-black bg-white px-4 text-sm font-semibold text-black shadow-[0_3px_0_#000] transition-transform active:translate-y-0.5"
+          className="inline-flex min-h-[52px] flex-1 items-center justify-center rounded-full border border-black bg-white px-4 text-sm font-semibold text-black shadow-[0_3px_0_#000] transition-transform active:translate-y-0.5"
         >
           Withdraw
         </button>
@@ -228,33 +247,46 @@ export default function WalletPage() {
       {error && !isAddMoneyOpen && <p role="alert" className="mx-5 mt-3 text-xs text-red-700">{error}</p>}
       {notice && <p role="status" className="mx-5 mt-3 text-xs text-zinc-600">{notice}</p>}
 
-      <div className="mx-5 mt-[14px] border-t border-[#f0f0f0]" />
-      <section className="px-5 pt-4">
-        <h2 className="text-[13px] font-semibold text-black">Recent Transactions</h2>
+      <div className="mx-5 mt-6 border-t border-[#f0f0f0]" />
+      <section className="px-5 pt-5">
+        <h2 className="text-[15px] font-semibold text-black">Recent Transactions</h2>
         {isLoading ? (
-          <p className="flex h-[145px] items-center justify-center text-[10px] text-[#b8b8b8]">
+          <p className="flex h-[145px] items-center justify-center text-xs text-[#b8b8b8]">
             Loading transactions...
           </p>
-        ) : !wallet?.topups.length ? (
-          <p className="flex h-[145px] items-center justify-center text-[10px] text-[#b8b8b8]">
+        ) : !wallet?.transactions?.length ? (
+          <p className="flex h-[145px] items-center justify-center text-xs text-[#b8b8b8]">
             No recent transactions.
           </p>
         ) : (
           <ul className="mt-2 divide-y divide-[#f1f1f1]">
-            {wallet.topups.map((topup) => (
-              <li key={topup.id} className="flex items-center justify-between gap-3 py-3 text-xs">
-                <span>
-                  <span className="block font-medium text-zinc-800">Wallet top-up</span>
-                  <time className="mt-1 block text-[10px] text-zinc-400" dateTime={topup.created_at}>
-                    {new Date(topup.created_at).toLocaleDateString()}
-                  </time>
-                </span>
-                <span className="text-right">
-                  <span className="block font-semibold text-zinc-900">{formatNaira(topup.amount_kobo)}</span>
-                  <span className="mt-1 block capitalize text-[10px] text-zinc-500">{formatTopUpStatus(topup.status)}</span>
-                </span>
-              </li>
-            ))}
+            {wallet.transactions.map((transaction) => {
+              const isCredit = transaction.direction === "credit";
+              return (
+                <li key={transaction.reference} className="flex items-center justify-between gap-3 px-[7px] py-5">
+                  <span className="flex min-w-0 items-center gap-[13px]">
+                    <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${isCredit ? "bg-[#e8ffe9] text-[#111]" : "bg-[#f0efff] text-[#4942a8]"}`}>
+                      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-[18px] w-[18px]">
+                        {isCredit ? (
+                          <path d="M12 5v14m-6-6 6 6 6-6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                        ) : (
+                          <path d="M12 19V5m-6 6 6-6 6 6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                        )}
+                      </svg>
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-[14px] font-medium text-[#222]">{transaction.title}</span>
+                      <time className="mt-1 block text-[11px] text-[#888]" dateTime={transaction.created_at}>
+                        {formatTransactionDate(transaction.created_at)}
+                      </time>
+                    </span>
+                  </span>
+                  <span className={`shrink-0 text-right text-[13px] font-semibold ${isCredit ? "text-[#008000]" : "text-[#111]"}`}>
+                    {isCredit ? "+" : "-"}{formatTransactionAmount(transaction.amount_kobo)}
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
@@ -284,7 +316,7 @@ export default function WalletPage() {
                 id="wallet-topup-amount-mobile"
                 inputMode="decimal"
                 value={amount}
-                onChange={(event) => setAmount(event.target.value)}
+                onChange={(event) => setAmount(formatMoneyInput(event.target.value))}
                 placeholder="Amount in naira"
                 className="min-w-0 rounded-xl border border-zinc-200 px-4 py-3"
               />
@@ -329,7 +361,7 @@ export default function WalletPage() {
             id="wallet-topup-amount"
             inputMode="decimal"
             value={amount}
-            onChange={(event) => setAmount(event.target.value)}
+            onChange={(event) => setAmount(formatMoneyInput(event.target.value))}
             placeholder="Amount in naira"
             className="min-w-0 flex-1 rounded-xl border border-zinc-200 px-4 py-3"
           />

@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { sanitizeMoneyValue } from './money';
 
 const getApiUrl = () => process.env.NEXT_PUBLIC_API_URL || 'https://bi-backend-1tf6.onrender.com';
 
@@ -168,7 +169,7 @@ export const fetchProducts = async (): Promise<Product[]> => {
 export const createProduct = async (data: ProductCreateData, token: string) => {
     const formData = new FormData();
     formData.append('name', data.name);
-    formData.append('price', data.price);
+    formData.append('price', sanitizeMoneyValue(data.price));
     formData.append('description', data.description);
     if (data.product_type) formData.append('product_type', data.product_type);
     if (data.image) formData.append('image', data.image);
@@ -195,7 +196,7 @@ export const deleteProduct = async (id: number, token: string) => {
 export const updateProduct = async (id: number, data: Partial<ProductCreateData>, token: string) => {
     const formData = new FormData();
     if (data.name) formData.append('name', data.name);
-    if (data.price) formData.append('price', data.price);
+    if (data.price) formData.append('price', sanitizeMoneyValue(data.price));
     if (data.description) formData.append('description', data.description);
     if (data.product_type) formData.append('product_type', data.product_type);
     if (data.image) formData.append('image', data.image);
