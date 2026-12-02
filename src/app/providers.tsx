@@ -47,7 +47,10 @@ export function Providers({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <SessionProvider>
+    <SessionProvider
+      refetchInterval={5 * 60}
+      refetchOnWindowFocus
+    >
       <CartProvider>
         <GridProvider>
           {children}

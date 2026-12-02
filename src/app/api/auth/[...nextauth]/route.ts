@@ -12,7 +12,7 @@ declare module 'next-auth' {
 }
 
 const BACKEND_ACCESS_TOKEN_LIFETIME = 55 * 60; // 55 minutes, slightly less than backend 60m
-const BACKEND_REFRESH_TOKEN_LIFETIME = 6 * 24 * 60 * 60; // 6 days
+const BACKEND_REFRESH_TOKEN_LIFETIME = 30 * 24 * 60 * 60; // 30 days
 
 const getCurrentEpochTime = () => {
   return Math.floor(new Date().getTime() / 1000);
@@ -202,8 +202,12 @@ const authOptions: NextAuthOptions = {
             data: { refresh: token.refresh_token },
           });
           token.access_token = response.data.access || response.data.access_token || response.data.token;
+          if (typeof token.access_token !== 'string') {
+            throw new Error('Token refresh response did not include an access token.');
+          }
           token.refresh_token = response.data.refresh || response.data.refresh_token || token.refresh_token;
           token.ref = getCurrentEpochTime() + BACKEND_ACCESS_TOKEN_LIFETIME;
+          delete token.error;
           console.log('Token refresh: success');
           return token;
         } catch (error: any) {
@@ -212,7 +216,13 @@ const authOptions: NextAuthOptions = {
             status: error.response?.status,
             data: error.response?.data,
           });
-          return { ...token, error: 'RefreshAccessTokenError' };
+          const isRefreshTokenRejected = [400, 401].includes(error.response?.status);
+          return {
+            ...token,
+            error: isRefreshTokenRejected
+              ? 'RefreshAccessTokenError'
+              : 'RefreshAccessTokenRetry',
+          };
         }
       }
       return token;
