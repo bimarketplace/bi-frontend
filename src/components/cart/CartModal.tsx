@@ -394,8 +394,9 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
                       placeholder="Street address, city, state"
                       value={delivery.address}
                       onChange={(event) => setDelivery({ ...delivery, address: event.target.value })}
-                      className="min-h-[52px] w-full resize-none rounded-[28px] border border-[#e2e2e2] bg-[#fafafa] px-[15px] py-[14px] text-[14px] font-normal text-[#444] outline-none focus:border-[#008000]"
-                      rows={1}
+                      className="min-h-[104px] w-full resize-none overflow-y-auto whitespace-pre-wrap break-words rounded-[28px] border border-[#e2e2e2] bg-[#fafafa] px-[15px] py-[14px] text-[14px] font-normal leading-6 text-[#444] outline-none [overflow-wrap:anywhere] focus:border-[#008000]"
+                      rows={2}
+                      wrap="soft"
                     />
                     <input
                       type="tel"
