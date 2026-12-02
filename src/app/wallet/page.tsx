@@ -219,57 +219,65 @@ export default function WalletPage() {
                 id="wallet-topographic-landform-e"
                 d="M3-61c16 4 20 18 35 25s23 18 17 34 8 27-4 42-28 9-40 25-32 12-44 0-12-25-24-37-4-31 10-41 34-25 50-37Z"
               />
-            </defs>
-            <g fill="none" stroke="white" strokeOpacity=".16" strokeWidth="1">
-              <g transform="translate(24 76) rotate(-12)">
+              <g id="wallet-topographic-set-a" fill="none" stroke="white" strokeOpacity=".16" strokeWidth="1">
                 <use href="#wallet-topographic-landform-a" />
                 <use href="#wallet-topographic-landform-a" transform="scale(.82)" />
                 <use href="#wallet-topographic-landform-a" transform="scale(.64)" />
                 <use href="#wallet-topographic-landform-a" transform="scale(.46)" />
                 <use href="#wallet-topographic-landform-a" transform="scale(.28)" />
               </g>
-              <g transform="translate(124 4) rotate(18)">
+              <g id="wallet-topographic-set-b" fill="none" stroke="white" strokeOpacity=".16" strokeWidth="1">
                 <use href="#wallet-topographic-landform-b" />
                 <use href="#wallet-topographic-landform-b" transform="scale(.82)" />
                 <use href="#wallet-topographic-landform-b" transform="scale(.64)" />
                 <use href="#wallet-topographic-landform-b" transform="scale(.46)" />
                 <use href="#wallet-topographic-landform-b" transform="scale(.28)" />
               </g>
-              <g transform="translate(232 87) rotate(-8)">
+              <g id="wallet-topographic-set-c" fill="none" stroke="white" strokeOpacity=".16" strokeWidth="1">
                 <use href="#wallet-topographic-landform-c" />
                 <use href="#wallet-topographic-landform-c" transform="scale(.82)" />
                 <use href="#wallet-topographic-landform-c" transform="scale(.64)" />
                 <use href="#wallet-topographic-landform-c" transform="scale(.46)" />
                 <use href="#wallet-topographic-landform-c" transform="scale(.28)" />
               </g>
-              <g transform="translate(365 24) rotate(14)">
-                <use href="#wallet-topographic-landform-a" />
-                <use href="#wallet-topographic-landform-a" transform="scale(.82)" />
-                <use href="#wallet-topographic-landform-a" transform="scale(.64)" />
-                <use href="#wallet-topographic-landform-a" transform="scale(.46)" />
-                <use href="#wallet-topographic-landform-a" transform="scale(.28)" />
-              </g>
-              <g transform="translate(368 153) rotate(-21)">
-                <use href="#wallet-topographic-landform-b" />
-                <use href="#wallet-topographic-landform-b" transform="scale(.82)" />
-                <use href="#wallet-topographic-landform-b" transform="scale(.64)" />
-                <use href="#wallet-topographic-landform-b" transform="scale(.46)" />
-                <use href="#wallet-topographic-landform-b" transform="scale(.28)" />
-              </g>
-              <g transform="translate(92 142) rotate(16)">
+              <g id="wallet-topographic-set-d" fill="none" stroke="white" strokeOpacity=".16" strokeWidth="1">
                 <use href="#wallet-topographic-landform-d" />
                 <use href="#wallet-topographic-landform-d" transform="scale(.82)" />
                 <use href="#wallet-topographic-landform-d" transform="scale(.64)" />
                 <use href="#wallet-topographic-landform-d" transform="scale(.46)" />
                 <use href="#wallet-topographic-landform-d" transform="scale(.28)" />
               </g>
-              <g transform="translate(316 132) rotate(-17)">
+              <g id="wallet-topographic-set-e" fill="none" stroke="white" strokeOpacity=".16" strokeWidth="1">
                 <use href="#wallet-topographic-landform-e" />
                 <use href="#wallet-topographic-landform-e" transform="scale(.82)" />
                 <use href="#wallet-topographic-landform-e" transform="scale(.64)" />
                 <use href="#wallet-topographic-landform-e" transform="scale(.46)" />
                 <use href="#wallet-topographic-landform-e" transform="scale(.28)" />
               </g>
+            </defs>
+            <g>
+              <use href="#wallet-topographic-set-a" transform="translate(-2 -1) scale(.38) rotate(-12)" />
+              <use href="#wallet-topographic-set-b" transform="translate(65 -1) scale(.46) rotate(18)" />
+              <use href="#wallet-topographic-set-c" transform="translate(132 -1) scale(.32) rotate(-8)" />
+              <use href="#wallet-topographic-set-d" transform="translate(199 -1) scale(.42) rotate(16)" />
+              <use href="#wallet-topographic-set-e" transform="translate(266 -1) scale(.35) rotate(-17)" />
+              <use href="#wallet-topographic-set-a" transform="translate(333 -1) scale(.44) rotate(14)" />
+              <use href="#wallet-topographic-set-b" transform="translate(400 -1) scale(.34) rotate(-21)" />
+
+              <use href="#wallet-topographic-set-d" transform="translate(31 73) scale(.34) rotate(16)" />
+              <use href="#wallet-topographic-set-e" transform="translate(98 73) scale(.44) rotate(-17)" />
+              <use href="#wallet-topographic-set-a" transform="translate(165 73) scale(.31) rotate(-12)" />
+              <use href="#wallet-topographic-set-b" transform="translate(232 73) scale(.45) rotate(18)" />
+              <use href="#wallet-topographic-set-c" transform="translate(299 73) scale(.36) rotate(-8)" />
+              <use href="#wallet-topographic-set-d" transform="translate(366 73) scale(.41) rotate(16)" />
+
+              <use href="#wallet-topographic-set-c" transform="translate(-2 147) scale(.43) rotate(-8)" />
+              <use href="#wallet-topographic-set-a" transform="translate(65 147) scale(.31) rotate(-12)" />
+              <use href="#wallet-topographic-set-e" transform="translate(132 147) scale(.45) rotate(-17)" />
+              <use href="#wallet-topographic-set-b" transform="translate(199 147) scale(.35) rotate(18)" />
+              <use href="#wallet-topographic-set-d" transform="translate(266 147) scale(.42) rotate(16)" />
+              <use href="#wallet-topographic-set-c" transform="translate(333 147) scale(.32) rotate(-8)" />
+              <use href="#wallet-topographic-set-e" transform="translate(400 147) scale(.44) rotate(-17)" />
             </g>
           </svg>
           <span className="relative flex items-center gap-1 text-[14px] font-normal text-white/90">
