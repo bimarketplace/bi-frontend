@@ -114,7 +114,8 @@ export default function Navbar() {
     const isAuthPage = pathname.startsWith('/auth/') || pathname === '/reset-password';
     const isChatRoom = pathname.startsWith('/chat/') && pathname !== '/chat';
     const isProfilePage = pathname.startsWith('/profile');
-    const showMobileBottomNav = !isAuthPage && !isChatRoom;
+    const isWalletPage = pathname === '/wallet';
+    const showMobileBottomNav = !isAuthPage && !isChatRoom && !isWalletPage;
 
     const handleSearch = (value: string) => {
         setSearchQuery(value);
@@ -140,7 +141,7 @@ export default function Navbar() {
         <>
             {/* Email Verification Banner */}
             {isLoggedIn && !isVerified && (
-                <div className={`fixed top-0 left-0 w-full bg-[#008000] text-white py-2 px-4 z-[60] flex items-center justify-center gap-3 ${isProfilePage ? 'max-md:hidden' : ''}`}>
+                <div className={`fixed top-0 left-0 w-full bg-[#008000] text-white py-2 px-4 z-[60] flex items-center justify-center gap-3 ${isProfilePage || isWalletPage ? 'max-md:hidden' : ''}`}>
                     {resendStatus === 'success' ? (
                         <div className="flex items-center gap-2 text-green-400 animate-in fade-in duration-300">
                             <CheckmarkCircle01Icon size={18} />
@@ -165,7 +166,7 @@ export default function Navbar() {
             )}
 
             {/* Fixed Header */}
-            <header className={`fixed top-0 left-0 w-full z-50 bg-white transition-all duration-300 shadow-sm ${isLoggedIn && !isVerified ? 'mt-[40px]' : ''} ${isProfilePage ? 'max-md:hidden' : ''}`}>
+            <header className={`fixed top-0 left-0 w-full z-50 bg-white transition-all duration-300 shadow-sm ${isLoggedIn && !isVerified ? 'mt-[40px]' : ''} ${isProfilePage || isWalletPage ? 'max-md:hidden' : ''}`}>
                 <Container className="!px-8 sm:!px-10 flex flex-col py-0">
                     <div className="flex items-center justify-between w-full gap-4">
                         <Link href="/" aria-label="BI Marketplace home" className="-ml-4 flex h-[60px] items-center hover:opacity-80 transition-opacity">

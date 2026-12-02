@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
+import { ArrowLeft02Icon, Cancel01Icon } from "hugeicons-react";
 import {
   createWalletTopUp,
   getWallet,
@@ -34,6 +35,7 @@ export default function WalletPage() {
   const [amount, setAmount] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isAddMoneyOpen, setIsAddMoneyOpen] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -154,7 +156,148 @@ export default function WalletPage() {
   }
 
   return (
-    <main className="mx-auto min-h-screen max-w-3xl px-4 pb-24 pt-24 sm:px-6">
+    <>
+    <section className="min-h-screen bg-white pb-8 pt-[env(safe-area-inset-top)] md:hidden">
+      <header className="flex h-10 items-center gap-3 border-b border-[#e5e5e5] px-4">
+        <Link href="/profile" aria-label="Back to profile" className="text-black">
+          <ArrowLeft02Icon size={18} strokeWidth={1.8} />
+        </Link>
+        <h1 className="text-[14px] font-medium text-black">My Wallet</h1>
+      </header>
+
+      <div className="mx-5 mt-3 flex h-[88px] flex-col items-center justify-center overflow-hidden rounded-[30px] bg-[#078a12] text-white">
+        <div className="relative flex h-full w-full flex-col items-center justify-center">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 400 150"
+            preserveAspectRatio="xMidYMid slice"
+            className="pointer-events-none absolute inset-0 h-full w-full"
+          >
+            <g fill="none" stroke="white" strokeOpacity=".12" strokeWidth="1">
+              <path d="M-25 34C20 8 49 58 92 31s72-16 102 2 47 27 81 4 74-23 150 8" />
+              <path d="M-25 42C20 16 49 66 92 39s72-16 102 2 47 27 81 4 74-23 150 8" />
+              <path d="M-25 50C20 24 49 74 92 47s72-16 102 2 47 27 81 4 74-23 150 8" />
+              <path d="M-25 58C20 32 49 82 92 55s72-16 102 2 47 27 81 4 74-23 150 8" />
+              <path d="M-25 66C20 40 49 90 92 63s72-16 102 2 47 27 81 4 74-23 150 8" />
+              <path d="M-25 92C20 66 49 116 92 89s72-16 102 2 47 27 81 4 74-23 150 8" />
+              <path d="M-25 100C20 74 49 124 92 97s72-16 102 2 47 27 81 4 74-23 150 8" />
+              <path d="M-25 108C20 82 49 132 92 105s72-16 102 2 47 27 81 4 74-23 150 8" />
+              <path d="M-25 116C20 90 49 140 92 113s72-16 102 2 47 27 81 4 74-23 150 8" />
+            </g>
+          </svg>
+          <span className="relative flex items-center gap-1 text-[10px] font-normal text-white/90">
+            Available Balance
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="h-3 w-3" fill="none">
+              <path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z" stroke="currentColor" strokeWidth="1.5" />
+              <circle cx="12" cy="12" r="2.5" stroke="currentColor" strokeWidth="1.5" />
+            </svg>
+          </span>
+          <span className="relative mt-1 text-[22px] font-bold leading-none">
+            {isLoading ? "Loading..." : formatNaira(wallet?.available_kobo ?? 0)}
+          </span>
+        </div>
+      </div>
+
+      <div className="mx-7 mt-3 flex gap-3">
+        <button
+          type="button"
+          onClick={() => {
+            setError("");
+            setNotice("");
+            setIsAddMoneyOpen(true);
+          }}
+          className="h-[34px] flex-1 rounded-full border border-black bg-white text-[10px] font-medium text-black"
+        >
+          Add Money
+        </button>
+        <button
+          type="button"
+          onClick={() => setNotice("Wallet withdrawals are not available yet.")}
+          className="h-[34px] flex-1 rounded-full border border-black bg-white text-[10px] font-medium text-black"
+        >
+          Withdraw
+        </button>
+      </div>
+
+      {error && <p role="alert" className="mx-5 mt-3 text-xs text-red-700">{error}</p>}
+      {notice && <p role="status" className="mx-5 mt-3 text-xs text-zinc-600">{notice}</p>}
+
+      <div className="mx-5 mt-[14px] border-t border-[#f0f0f0]" />
+      <section className="px-5 pt-4">
+        <h2 className="text-[13px] font-semibold text-black">Recent Transactions</h2>
+        {isLoading ? (
+          <p className="flex h-[145px] items-center justify-center text-[10px] text-[#b8b8b8]">
+            Loading transactions...
+          </p>
+        ) : !wallet?.topups.length ? (
+          <p className="flex h-[145px] items-center justify-center text-[10px] text-[#b8b8b8]">
+            No recent transactions.
+          </p>
+        ) : (
+          <ul className="mt-2 divide-y divide-[#f1f1f1]">
+            {wallet.topups.map((topup) => (
+              <li key={topup.id} className="flex items-center justify-between gap-3 py-3 text-xs">
+                <span>
+                  <span className="block font-medium text-zinc-800">Wallet top-up</span>
+                  <time className="mt-1 block text-[10px] text-zinc-400" dateTime={topup.created_at}>
+                    {new Date(topup.created_at).toLocaleDateString()}
+                  </time>
+                </span>
+                <span className="text-right">
+                  <span className="block font-semibold text-zinc-900">{formatNaira(topup.amount_kobo)}</span>
+                  <span className="mt-1 block capitalize text-[10px] text-zinc-500">{topup.status.replace(/_/g, " ")}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {isAddMoneyOpen && (
+        <div className="fixed inset-0 z-[120] flex items-end justify-center bg-black/40 sm:items-center">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="wallet-add-money-title"
+            className="w-full max-w-md rounded-t-2xl bg-white p-5 pb-[calc(20px+env(safe-area-inset-bottom))] shadow-xl sm:rounded-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h2 id="wallet-add-money-title" className="text-lg font-semibold text-zinc-950">Add Money</h2>
+              <button
+                type="button"
+                onClick={() => setIsAddMoneyOpen(false)}
+                aria-label="Close add money form"
+                className="rounded-full p-1 text-zinc-600 hover:bg-zinc-100"
+              >
+                <Cancel01Icon size={22} />
+              </button>
+            </div>
+            <form onSubmit={submitTopUp} className="mt-4 flex flex-col gap-3">
+              <label className="sr-only" htmlFor="wallet-topup-amount-mobile">Amount in naira</label>
+              <input
+                id="wallet-topup-amount-mobile"
+                inputMode="decimal"
+                value={amount}
+                onChange={(event) => setAmount(event.target.value)}
+                placeholder="Amount in naira"
+                className="min-w-0 rounded-xl border border-zinc-200 px-4 py-3"
+              />
+              <button
+                type="submit"
+                disabled={isSubmitting || isLoading}
+                className="rounded-full bg-[#008000] px-6 py-3 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                {isSubmitting ? "Preparing payment..." : "Continue to Paystack"}
+              </button>
+            </form>
+            {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
+            <p className="mt-3 text-xs text-zinc-500">Funds are added after payment verification.</p>
+          </section>
+        </div>
+      )}
+    </section>
+
+    <main className="mx-auto hidden min-h-screen max-w-3xl px-4 pb-24 pt-24 sm:px-6 md:block">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold text-zinc-950">My wallet</h1>
@@ -217,5 +360,6 @@ export default function WalletPage() {
         )}
       </section>
     </main>
+    </>
   );
 }
