@@ -59,10 +59,14 @@ export interface WalletTopUp {
 
 export interface WalletTransaction {
   reference: string;
+  transaction_id: string;
   title: string;
   direction: "debit" | "credit";
   amount_kobo: number;
   created_at: string;
+  destination?: string;
+  account_number?: string;
+  account_name?: string;
 }
 
 export interface Wallet {

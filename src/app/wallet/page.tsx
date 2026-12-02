@@ -44,6 +44,127 @@ const formatTransactionAmount = (kobo: number) =>
     maximumFractionDigits: 2,
   }).format(kobo / 100);
 
+const getTransactionDetailTitle = (title: string) =>
+  title === "Withdrawal" ? "Wallet Withdrawal" : title;
+
+const formatTransactionDetailDate = (value: string) => {
+  const date = new Date(value);
+  const dateLabel = date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+  const timeLabel = date.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  return `${dateLabel} • ${timeLabel}`;
+};
+
+function TransactionDetailsContent({
+  transaction,
+}: {
+  transaction: WalletData["transactions"][number];
+}) {
+  const [copied, setCopied] = useState(false);
+  const isCredit = transaction.direction === "credit";
+  const transactionId = `#${transaction.transaction_id}`;
+  const rows = [
+    {
+      label: isCredit ? "Amount Received:" : "Amount Debited:",
+      value: formatNaira(transaction.amount_kobo),
+    },
+    ...(transaction.destination
+      ? [{ label: "Destination:", value: transaction.destination }]
+      : []),
+    ...(transaction.account_number
+      ? [{ label: "Account Number:", value: transaction.account_number }]
+      : []),
+    ...(transaction.account_name
+      ? [{ label: "Account Name:", value: transaction.account_name }]
+      : []),
+    { label: "Transaction ID:", value: transactionId },
+    { label: "Date & Time:", value: formatTransactionDetailDate(transaction.created_at) },
+  ];
+
+  const copyTransactionId = async () => {
+    try {
+      await navigator.clipboard.writeText(transactionId);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch (error) {
+      console.error("Could not copy transaction ID:", error);
+    }
+  };
+
+  return (
+    <>
+      <div className="flex flex-col items-center pt-[22px]">
+        <svg aria-hidden="true" viewBox="0 0 64 64" className="h-[64px] w-[64px]">
+          <path
+            d="M32 2c4 0 5.7 5.7 9.4 7.3s9.3-1.6 12.1 1.2-.4 8.4 1.2 12.1S62 28 62 32s-5.7 5.7-7.3 9.4 1.6 9.3-1.2 12.1-8.4-.4-12.1 1.2S36 62 32 62s-5.7-5.7-9.4-7.3-9.3 1.6-12.1-1.2.4-8.4-1.2-12.1S2 36 2 32s5.7-5.7 7.3-9.4-1.6-9.3 1.2-12.1 8.4.4 12.1-1.2S28 2 32 2Z"
+            fill="#008000"
+          />
+          <path
+            d="m22 33 7 7 14-16"
+            fill="none"
+            stroke="white"
+            strokeWidth="4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+        <h2 className="mt-5 text-[18px] font-semibold text-[#111]">
+          {getTransactionDetailTitle(transaction.title)}
+        </h2>
+        <p className="mt-1 text-[14px] text-[#888]">
+          {isCredit ? "+" : "-"}{formatTransactionAmount(transaction.amount_kobo)}
+        </p>
+      </div>
+
+      <section className="mt-[62px] px-5 pb-8">
+        <h3 className="mb-3 text-[14px] font-semibold text-[#333]">
+          Transaction Breakdown
+        </h3>
+        <div className="rounded-[32px] border border-[#e3e3e3] bg-[#fafafa] px-[13px] py-1">
+          {rows.map(({ label, value }) => (
+            <div
+              key={label}
+              className="flex min-h-[49px] items-center justify-between gap-3 text-[14px] text-[#414141]"
+            >
+              <span className="shrink-0">{label}</span>
+              {label === "Transaction ID:" ? (
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="truncate">{value}</span>
+                  <button
+                    type="button"
+                    onClick={copyTransactionId}
+                    aria-label={copied ? "Transaction ID copied" : "Copy transaction ID"}
+                    className="shrink-0 rounded p-1 text-[#343c50] hover:bg-zinc-200"
+                  >
+                    {copied ? (
+                      <svg aria-hidden="true" viewBox="0 0 20 20" className="h-4 w-4" fill="none">
+                        <path d="m4 10 4 4 8-8" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    ) : (
+                      <svg aria-hidden="true" viewBox="0 0 20 20" className="h-4 w-4" fill="none">
+                        <rect x="7" y="3" width="9" height="12" rx="1.5" stroke="currentColor" strokeWidth="1.3" />
+                        <path d="M4 6v10.5A1.5 1.5 0 0 0 5.5 18H13" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+                      </svg>
+                    )}
+                  </button>
+                </span>
+              ) : (
+                <span className="min-w-0 text-right">{value}</span>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
+    </>
+  );
+}
+
 const parseNairaToKobo = (value: string) => {
   const trimmed = sanitizeMoneyValue(value);
   if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) return null;
@@ -56,6 +177,8 @@ export default function WalletPage() {
   const { data: session, status: sessionStatus } = useSession();
   const accessToken = session?.access_token;
   const [wallet, setWallet] = useState<WalletData | null>(null);
+  const [selectedTransaction, setSelectedTransaction] =
+    useState<WalletData["transactions"][number] | null>(null);
   const [amount, setAmount] = useState("");
   const [isBalanceVisible, setIsBalanceVisible] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
@@ -184,12 +307,32 @@ export default function WalletPage() {
     <>
     <section className="min-h-screen bg-white pb-8 pt-[env(safe-area-inset-top)] md:hidden">
       <header className="flex h-[60px] items-center gap-3 border-b border-[#e5e5e5] px-4">
-        <Link href="/profile" aria-label="Back to profile" className="text-black">
-          <ArrowLeft02Icon size={18} strokeWidth={1.8} />
-        </Link>
-        <h1 className="text-[20px] font-semibold text-black">My Wallet</h1>
+        {selectedTransaction ? (
+          <button
+            type="button"
+            onClick={() => setSelectedTransaction(null)}
+            aria-label="Back to wallet"
+            className="text-black"
+          >
+            <ArrowLeft02Icon size={18} strokeWidth={1.8} />
+          </button>
+        ) : (
+            <Link href="/profile" aria-label="Back to profile" className="text-black">
+              <ArrowLeft02Icon size={18} strokeWidth={1.8} />
+          </Link>
+        )}
+        <h1 className="text-[20px] font-semibold text-black">
+          {selectedTransaction ? "Transaction Details" : "My Wallet"}
+        </h1>
       </header>
 
+      {selectedTransaction ? (
+        <TransactionDetailsContent
+          key={selectedTransaction.reference}
+          transaction={selectedTransaction}
+        />
+      ) : (
+      <>
       <div className="mx-5 mt-4 flex h-[140px] flex-col items-center justify-center overflow-hidden rounded-[30px] bg-[#008000] text-white">
         <div className="relative flex h-full w-full flex-col items-center justify-center">
           <svg
@@ -343,7 +486,13 @@ export default function WalletPage() {
             {wallet.transactions.map((transaction) => {
               const isCredit = transaction.direction === "credit";
               return (
-                <li key={transaction.reference} className="flex items-center justify-between gap-3 px-[7px] py-5">
+                <li key={transaction.reference}>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedTransaction(transaction)}
+                    aria-label={`View ${getTransactionDetailTitle(transaction.title)} details`}
+                    className="flex w-full items-center justify-between gap-3 px-[7px] py-5 text-left transition-colors hover:bg-zinc-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#008000]"
+                  >
                   <span className="flex min-w-0 items-center gap-[13px]">
                     <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${isCredit ? "bg-[#e8ffe9] text-[#111]" : "bg-[#f0efff] text-[#4942a8]"}`}>
                       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-[18px] w-[18px]">
@@ -364,6 +513,7 @@ export default function WalletPage() {
                   <span className={`shrink-0 text-right text-[13px] font-semibold ${isCredit ? "text-[#008000]" : "text-[#111]"}`}>
                     {isCredit ? "+" : "-"}{formatTransactionAmount(transaction.amount_kobo)}
                   </span>
+                  </button>
                 </li>
               );
             })}
@@ -413,6 +563,8 @@ export default function WalletPage() {
           </section>
         </div>
       )}
+      </>
+      )}
     </section>
 
     <main className="mx-auto hidden min-h-screen max-w-3xl px-4 pb-24 pt-24 sm:px-6 md:block">
@@ -458,26 +610,63 @@ export default function WalletPage() {
       </section>
 
       <section className="mt-6 rounded-2xl border border-zinc-100 bg-white p-5 shadow-sm sm:p-6">
-        <h2 className="text-lg font-bold text-zinc-950">Recent top-ups</h2>
+        <h2 className="text-lg font-bold text-zinc-950">Recent transactions</h2>
         {isLoading ? (
           <p className="mt-4 text-sm text-zinc-500">Loading wallet activity...</p>
-        ) : !wallet?.topups.length ? (
-          <p className="mt-4 text-sm text-zinc-500">No top-ups yet.</p>
+        ) : !wallet?.transactions?.length ? (
+          <p className="mt-4 text-sm text-zinc-500">No recent transactions.</p>
         ) : (
           <ul className="mt-3 divide-y divide-zinc-100">
-            {wallet.topups.map((topup) => (
-              <li key={topup.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
-                <span className="font-medium text-zinc-800">{formatNaira(topup.amount_kobo)}</span>
-                <span className="capitalize text-zinc-500">{topup.status.replace(/_/g, " ")}</span>
-                <time className="text-xs text-zinc-400" dateTime={topup.created_at}>
-                  {new Date(topup.created_at).toLocaleDateString()}
-                </time>
+            {wallet.transactions.map((transaction) => (
+              <li key={transaction.reference}>
+                <button
+                  type="button"
+                  onClick={() => setSelectedTransaction(transaction)}
+                  aria-label={`View ${getTransactionDetailTitle(transaction.title)} details`}
+                  className="flex w-full flex-wrap items-center justify-between gap-2 py-3 text-left text-sm hover:bg-zinc-50"
+                >
+                  <span className="font-medium text-zinc-800">{transaction.title}</span>
+                  <span className={`font-semibold ${transaction.direction === "credit" ? "text-[#008000]" : "text-zinc-900"}`}>
+                    {transaction.direction === "credit" ? "+" : "-"}{formatTransactionAmount(transaction.amount_kobo)}
+                  </span>
+                  <time className="text-xs text-zinc-400" dateTime={transaction.created_at}>
+                    {formatTransactionDate(transaction.created_at)}
+                  </time>
+                </button>
               </li>
             ))}
           </ul>
         )}
       </section>
     </main>
+    {selectedTransaction && (
+      <div className="fixed inset-0 z-[130] hidden items-center justify-center bg-black/40 p-6 md:flex">
+        <section
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="wallet-transaction-details-title"
+          className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white pb-4 shadow-xl"
+        >
+          <header className="flex h-[60px] items-center gap-3 border-b border-[#e5e5e5] px-5">
+            <button
+              type="button"
+              onClick={() => setSelectedTransaction(null)}
+              aria-label="Close transaction details"
+              className="text-black"
+            >
+              <ArrowLeft02Icon size={18} strokeWidth={1.8} />
+            </button>
+            <h2 id="wallet-transaction-details-title" className="text-[20px] font-semibold text-black">
+              Transaction Details
+            </h2>
+          </header>
+          <TransactionDetailsContent
+            key={selectedTransaction.reference}
+            transaction={selectedTransaction}
+          />
+        </section>
+      </div>
+    )}
     </>
   );
 }
