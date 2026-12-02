@@ -215,38 +215,63 @@ export default function WalletPage() {
             <g fill="none" stroke="white" strokeOpacity=".16" strokeWidth="1">
               <g transform="translate(24 76) rotate(-12)">
                 <use href="#wallet-topographic-landform-a" />
+                <use href="#wallet-topographic-landform-a" transform="scale(.91)" />
                 <use href="#wallet-topographic-landform-a" transform="scale(.82)" />
+                <use href="#wallet-topographic-landform-a" transform="scale(.73)" />
                 <use href="#wallet-topographic-landform-a" transform="scale(.64)" />
+                <use href="#wallet-topographic-landform-a" transform="scale(.55)" />
                 <use href="#wallet-topographic-landform-a" transform="scale(.46)" />
+                <use href="#wallet-topographic-landform-a" transform="scale(.37)" />
                 <use href="#wallet-topographic-landform-a" transform="scale(.28)" />
+                <use href="#wallet-topographic-landform-a" transform="scale(.19)" />
               </g>
               <g transform="translate(124 4) rotate(18)">
                 <use href="#wallet-topographic-landform-b" />
+                <use href="#wallet-topographic-landform-b" transform="scale(.91)" />
                 <use href="#wallet-topographic-landform-b" transform="scale(.82)" />
+                <use href="#wallet-topographic-landform-b" transform="scale(.73)" />
                 <use href="#wallet-topographic-landform-b" transform="scale(.64)" />
+                <use href="#wallet-topographic-landform-b" transform="scale(.55)" />
                 <use href="#wallet-topographic-landform-b" transform="scale(.46)" />
+                <use href="#wallet-topographic-landform-b" transform="scale(.37)" />
                 <use href="#wallet-topographic-landform-b" transform="scale(.28)" />
+                <use href="#wallet-topographic-landform-b" transform="scale(.19)" />
               </g>
               <g transform="translate(232 87) rotate(-8)">
                 <use href="#wallet-topographic-landform-c" />
+                <use href="#wallet-topographic-landform-c" transform="scale(.91)" />
                 <use href="#wallet-topographic-landform-c" transform="scale(.82)" />
+                <use href="#wallet-topographic-landform-c" transform="scale(.73)" />
                 <use href="#wallet-topographic-landform-c" transform="scale(.64)" />
+                <use href="#wallet-topographic-landform-c" transform="scale(.55)" />
                 <use href="#wallet-topographic-landform-c" transform="scale(.46)" />
+                <use href="#wallet-topographic-landform-c" transform="scale(.37)" />
                 <use href="#wallet-topographic-landform-c" transform="scale(.28)" />
+                <use href="#wallet-topographic-landform-c" transform="scale(.19)" />
               </g>
               <g transform="translate(365 24) rotate(14)">
                 <use href="#wallet-topographic-landform-a" />
+                <use href="#wallet-topographic-landform-a" transform="scale(.91)" />
                 <use href="#wallet-topographic-landform-a" transform="scale(.82)" />
+                <use href="#wallet-topographic-landform-a" transform="scale(.73)" />
                 <use href="#wallet-topographic-landform-a" transform="scale(.64)" />
+                <use href="#wallet-topographic-landform-a" transform="scale(.55)" />
                 <use href="#wallet-topographic-landform-a" transform="scale(.46)" />
+                <use href="#wallet-topographic-landform-a" transform="scale(.37)" />
                 <use href="#wallet-topographic-landform-a" transform="scale(.28)" />
+                <use href="#wallet-topographic-landform-a" transform="scale(.19)" />
               </g>
               <g transform="translate(368 153) rotate(-21)">
                 <use href="#wallet-topographic-landform-b" />
+                <use href="#wallet-topographic-landform-b" transform="scale(.91)" />
                 <use href="#wallet-topographic-landform-b" transform="scale(.82)" />
+                <use href="#wallet-topographic-landform-b" transform="scale(.73)" />
                 <use href="#wallet-topographic-landform-b" transform="scale(.64)" />
+                <use href="#wallet-topographic-landform-b" transform="scale(.55)" />
                 <use href="#wallet-topographic-landform-b" transform="scale(.46)" />
+                <use href="#wallet-topographic-landform-b" transform="scale(.37)" />
                 <use href="#wallet-topographic-landform-b" transform="scale(.28)" />
+                <use href="#wallet-topographic-landform-b" transform="scale(.19)" />
               </g>
             </g>
           </svg>
