@@ -1,17 +1,9 @@
 "use client";
 
 import React from "react";
-import { 
-    FavouriteIcon, 
-    CheckmarkCircle01Icon, 
-    ArrowLeft02Icon,
-    Notification03Icon,
-    StarIcon,
-    ThumbsUpIcon
-} from "hugeicons-react";
+import { ArrowLeft02Icon, Notification03Icon } from "hugeicons-react";
 import Link from "next/link";
 import { useRouter } from 'next/navigation';
-import { Container } from '@/components/layout/Container';
 import { useSession } from "next-auth/react";
 
 export default function NotificationsPage() {
@@ -39,108 +31,71 @@ export default function NotificationsPage() {
     const notifications = [
         {
             id: 1,
-            type: 'like',
-            title: 'Sarah liked your Gig',
-            message: '"Premium UI Dashboard Design" was favorited by a buyer.',
-            time: '2 minutes ago',
+            type: 'security',
+            title: 'Security Alert',
+            message: 'New sign in detected in Kaduna, Nigeria.',
             isRead: false,
-            icon: <FavouriteIcon size={18} className="fill-current" />,
-            iconBg: 'bg-red-50 text-red-500'
         },
         {
             id: 2,
-            type: 'purchase',
-            title: 'New Purchase Inquiry',
-            message: 'Someone is trying to purchase "Web Deployment" services.',
-            time: '15 minutes ago',
-            isRead: false,
-            icon: <CheckmarkCircle01Icon size={18} />,
-            iconBg: 'bg-green-50 text-[#008000]'
-        },
-        {
-            id: 3,
-            type: 'review',
-            title: 'Congratulations! New Five Star Review',
-            message: 'Alex left a review for "Mobile App Development".',
-            time: '4 hours ago',
+            type: 'order',
+            title: 'Order Status',
+            message: 'You placed an order for “Macbook Pro 14 inches”.',
             isRead: true,
-            icon: <StarIcon size={18} className="fill-current" />,
-            iconBg: 'bg-amber-50 text-amber-500'
-        },
-        {
-            id: 4,
-            type: 'recommend',
-            title: 'Trusted Vendor Badge Earned',
-            message: 'You have been recommended by 5 customers this week.',
-            time: '1 day ago',
-            isRead: true,
-            icon: <ThumbsUpIcon size={18} />,
-            iconBg: 'bg-blue-50 text-blue-500'
         }
     ];
 
     return (
-        <div className="min-h-screen bg-white">
-            {/* Header */}
-            <div className="sticky top-0 z-10 bg-white/80 backdrop-blur-md border-b border-zinc-100 py-4 mt-20">
-                <Container className="flex items-center gap-4">
+        <main className="min-h-[100dvh] bg-white text-black">
+            <header className="sticky top-0 z-10 border-b border-[#dedede] bg-white pt-[env(safe-area-inset-top)]">
+                <div className="flex h-[60px] items-center gap-[10px] px-[26px]">
                     <button 
                         onClick={() => router.back()}
-                        className="p-2 hover:bg-zinc-50 rounded-full transition-colors text-zinc-600"
+                        aria-label="Go back"
+                        className="flex h-8 w-5 shrink-0 items-center justify-center text-black"
                     >
-                        <ArrowLeft02Icon size={24} />
+                        <ArrowLeft02Icon size={20} />
                     </button>
-                    <div>
-                        <h1 className="text-xl font-bold text-zinc-900 tracking-tight">Notifications</h1>
-                        <p className="text-xs text-zinc-500 font-bold mt-1 uppercase tracking-wider">Stay updated with your shop</p>
-                    </div>
-                </Container>
-            </div>
-
-            {/* Content */}
-            <Container as="main" className="py-6">
-                <div className="px-4 mb-4 flex justify-between items-center px-6">
-                    <span className="text-[13px] font-extrabold text-zinc-950">Recent Activity</span>
-                    <button className="text-[12px] font-bold text-[#008000] hover:underline">Mark all as read</button>
+                    <h1 className="text-[20px] font-semibold leading-6">Notifications</h1>
                 </div>
+            </header>
 
-                <div className="space-y-1">
-                    {notifications.map((notification) => (
-                        <div 
+            <section aria-label="Notifications" className="mx-auto w-full max-w-[500px] px-[31px]">
+                {notifications.map((notification, index) => (
+                    <article
                             key={notification.id}
-                            className={`px-4 sm:px-6 py-5 flex gap-4 items-start transition-all ${
-                                notification.isRead ? 'opacity-70 grayscale-[0.2]' : 'bg-white border-l-4 border-l-[#008000]'
-                            } hover:bg-zinc-50 cursor-pointer border-b border-zinc-50/50 relative overflow-hidden group`}
+                            className={`relative flex gap-4 py-6 ${
+                                index < notifications.length - 1 ? 'border-b border-[#f0f0f0]' : ''
+                            } ${notification.isRead ? 'text-[#858585]' : 'text-black'}`}
                         >
-                            <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-110 duration-300 ${notification.iconBg}`}>
-                                {notification.icon}
-                            </div>
-                            <div className="flex-1">
-                                <div className="flex justify-between items-start gap-2">
-                                    <h3 className={`text-[15px] font-bold ${notification.isRead ? 'text-zinc-700' : 'text-zinc-950'}`}>
-                                        {notification.title}
-                                    </h3>
-                                    <span className="text-[11px] text-zinc-400 font-medium whitespace-nowrap">{notification.time}</span>
-                                </div>
-                                <p className="text-[13px] text-zinc-600 mt-1 leading-relaxed font-medium">
+                            <span className="mt-[2px] flex h-[22px] w-[22px] shrink-0 items-center justify-center">
+                                {notification.type === 'security' ? (
+                                    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none">
+                                        <circle cx="12" cy="12" r="9.5" stroke="currentColor" strokeWidth="1.7" />
+                                        <path d="M12 7.5v5.3" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+                                        <circle cx="12" cy="16.3" r="0.9" fill="currentColor" />
+                                    </svg>
+                                ) : (
+                                    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none">
+                                        <path d="M5.5 5.5h13A2.5 2.5 0 0 1 21 8v10.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 18.5V8a2.5 2.5 0 0 1 2.5-2.5Z" stroke="currentColor" strokeWidth="1.5" />
+                                        <path d="M3.5 9h17M7 15.5h5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                                    </svg>
+                                )}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                                <h2 className="text-[15px] font-semibold leading-5">
+                                    {notification.title}
+                                </h2>
+                                <p className="mt-1 text-[14px] font-medium leading-5">
                                     {notification.message}
                                 </p>
                             </div>
                             {!notification.isRead && (
-                                <div className="absolute right-4 top-1/2 -translate-y-1/2 w-2 h-2 bg-[#008000] rounded-full"></div>
+                                <span aria-label="Unread" className="absolute -right-[10px] top-[39px] h-[10px] w-[10px] rounded-full bg-[#008000]" />
                             )}
-                        </div>
-                    ))}
-                </div>
-
-                <div className="mt-10 mb-20 text-center pb-20">
-                    <div className="inline-flex items-center gap-2 text-zinc-400 font-bold text-xs uppercase tracking-widest ">
-                        <div className="h-[1px] w-8 bg-zinc-200"></div>
-                        <span>End of updates</span>
-                        <div className="h-[1px] w-8 bg-zinc-200"></div>
-                    </div>
-                </div>
-            </Container>
-        </div>
+                    </article>
+                ))}
+            </section>
+        </main>
     );
 }

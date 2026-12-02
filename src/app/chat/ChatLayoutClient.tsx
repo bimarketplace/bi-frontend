@@ -68,20 +68,30 @@ export default function ChatLayoutClient({ children }: { children: React.ReactNo
 
     // Determine if we are on a mobile view and viewing a specific chat
     const isMobileChatView = pathname !== '/chat' && pathname.startsWith('/chat/');
+    const isMobileConversationList = pathname === '/chat';
     const pageClassName = isMobileChatView
         ? "h-[100dvh] w-full overflow-hidden bg-white"
+        : isMobileConversationList
+        ? "flex h-[100dvh] w-full flex-col overflow-hidden bg-white pb-[calc(64px+env(safe-area-inset-bottom))] md:min-h-screen md:h-auto md:bg-[#FAFAFA] md:pt-[60px] md:pb-8"
         : "min-h-screen bg-[#FAFAFA] pt-[60px] pb-8 flex flex-col md:pt-20";
     const contentClassName = isMobileChatView
         ? "flex h-full min-h-0 w-full flex-col"
+        : isMobileConversationList
+        ? "flex min-h-0 flex-1 flex-col w-full md:flex-none md:h-[calc(100vh-9rem)] md:max-h-[870px]"
         : "flex-1 flex flex-col w-full h-[calc(100vh-9rem)] max-h-[870px]";
 
     return (
       <div className={`${pageClassName} flex flex-col`}>
+    {isMobileConversationList && (
+        <header className="flex h-[60px] shrink-0 items-center justify-center border-b border-[#dedede] text-[20px] font-semibold text-black md:hidden">
+            Messages
+        </header>
+    )}
     <div className={contentClassName}>
         <div className={`relative flex h-full w-full flex-1 overflow-hidden bg-white ${isMobileChatView ? "" : "border border-gray-100 shadow-xl shadow-zinc-200/50"}`}>
             {/* Sidebar (Conversations List) */}
             <div className={`w-full md:w-[350px] lg:w-[400px] flex-shrink-0 border-r border-zinc-100 flex flex-col h-full bg-white transition-all ${isMobileChatView ? 'hidden md:flex' : 'flex'}`}>
-                <div className="p-6 border-b border-zinc-100 flex items-center gap-3">
+                <div className="hidden p-6 border-b border-zinc-100 items-center gap-3 md:flex">
                     <Message02Icon size={24} className="text-[#008000]" />
                     <h2 className="text-2xl font-black text-zinc-900">Messages</h2>
                     {!isMobileChatView && (
@@ -98,7 +108,13 @@ export default function ChatLayoutClient({ children }: { children: React.ReactNo
                             {conversationLoadError}
                         </div>
                     ) : conversations.length === 0 ? (
-                        <div className="p-6 text-center text-zinc-500 font-medium">No conversations yet.</div>
+                        <div className="flex min-h-full w-full items-center justify-center p-6 text-center text-[15px] leading-5 text-[#bdbdbd] md:font-medium md:text-zinc-500">
+                            <p>
+                                Nothing to see here.
+                                <br />
+                                You haven’t started a conversation.
+                            </p>
+                        </div>
                     ) : (
                         conversations.map(conv => {
                             const otherUser = conv.participants.find(p => p.username !== currentUsername) || conv.participants[0];

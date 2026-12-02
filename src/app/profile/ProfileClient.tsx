@@ -148,15 +148,33 @@ export default function ProfilePage() {
 
   if (!session) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-zinc-50 px-4">
-        <div className="text-center">
-          <h1 className="text-4xl font-black tracking-tighter mb-4 italic">BIMARKETPLACE</h1>
-          <p className="text-zinc-500 mb-8">Please sign in to view your profile</p>
-          <Link href="/auth/account-type" className="bg-[#008000] text-white px-8 py-3 rounded-[12px] font-bold">
-            Sign In
-          </Link>
+      <>
+        <section className="flex min-h-[100dvh] flex-col bg-white pb-[calc(64px+env(safe-area-inset-bottom))] md:hidden">
+          <header className="flex h-[60px] shrink-0 items-center justify-center border-b border-[#dedede] text-[20px] font-semibold text-black">
+            Profile
+          </header>
+          <div className="flex flex-1 items-center justify-center px-5 text-center text-[15px] leading-5 text-[#bdbdbd]">
+            <p>
+              Nothing to see here.
+              <br />
+              Click{" "}
+              <Link href="/auth/signup" className="text-[#008000] underline">
+                here
+              </Link>{" "}
+              to create an account.
+            </p>
+          </div>
+        </section>
+        <div className="hidden min-h-screen items-center justify-center bg-zinc-50 px-4 md:flex">
+          <div className="text-center">
+            <h1 className="mb-4 text-4xl font-black italic tracking-tighter">BIMARKETPLACE</h1>
+            <p className="mb-8 text-zinc-500">Please sign in to view your profile</p>
+            <Link href="/auth/account-type" className="rounded-[12px] bg-[#008000] px-8 py-3 font-bold text-white">
+              Sign In
+            </Link>
+          </div>
         </div>
-      </div>
+      </>
     );
   }
 

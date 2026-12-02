@@ -115,6 +115,7 @@ export default function Navbar() {
     const isChatRoom = pathname.startsWith('/chat/') && pathname !== '/chat';
     const isProfilePage = pathname.startsWith('/profile');
     const isWalletPage = pathname === '/wallet';
+    const isNotificationsPage = pathname === '/notifications';
     const showMobileBottomNav = !isAuthPage && !isChatRoom && !isWalletPage;
 
     const handleSearch = (value: string) => {
@@ -135,7 +136,7 @@ export default function Navbar() {
         setSearchQuery(searchParams.get('search') || '');
     }, [searchParams]);
 
-    if (isAuthPage || isChatRoom) return null;
+    if (isAuthPage || isChatRoom || isNotificationsPage) return null;
 
     return (
         <>
@@ -166,7 +167,7 @@ export default function Navbar() {
             )}
 
             {/* Fixed Header */}
-            <header className={`fixed top-0 left-0 w-full z-50 bg-white transition-all duration-300 shadow-sm ${isLoggedIn && !isVerified ? 'mt-[40px]' : ''} ${isProfilePage || isWalletPage ? 'max-md:hidden' : ''}`}>
+            <header className={`fixed top-0 left-0 w-full z-50 bg-white transition-all duration-300 shadow-sm ${isLoggedIn && !isVerified ? 'mt-[40px]' : ''} ${isProfilePage || isWalletPage || pathname === '/chat' ? 'max-md:hidden' : ''}`}>
                 <Container className="!px-8 sm:!px-10 flex flex-col py-0">
                     <div className="flex items-center justify-between w-full gap-4">
                         <Link href="/" aria-label="BI Marketplace home" className="-ml-4 flex h-[60px] items-center hover:opacity-80 transition-opacity">
@@ -377,9 +378,9 @@ export default function Navbar() {
                                 }`}
                             >
                                 <span className={`flex h-9 w-[52px] items-center justify-center rounded-full transition-colors ${
-                                    active && !isProfilePage ? "bg-[#008000] text-white" : "text-zinc-500"
+                                    active && (!isProfilePage || !isLoggedIn) ? "bg-[#008000] text-white" : "text-zinc-500"
                                 }`}>
-                                    {isProfilePage && label === "Profile" ? (
+                                    {isProfilePage && label === "Profile" && isLoggedIn ? (
                                         user?.image ? (
                                             <Image
                                                 src={user.image}
