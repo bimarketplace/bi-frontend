@@ -267,7 +267,7 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
               </span>
               {!isSubmitting && (
                 <span className="text-[10px] opacity-80 font-medium normal-case">
-                  Sign in required. Your wallet balance and product prices are verified by the server.
+                  Your wallet balance and product prices are verified at checkout.
                 </span>
               )}
             </button>
