@@ -57,6 +57,7 @@ export default function WalletPage() {
   const accessToken = session?.access_token;
   const [wallet, setWallet] = useState<WalletData | null>(null);
   const [amount, setAmount] = useState("");
+  const [isBalanceVisible, setIsBalanceVisible] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isAddMoneyOpen, setIsAddMoneyOpen] = useState(false);
@@ -189,7 +190,7 @@ export default function WalletPage() {
         <h1 className="text-[20px] font-semibold text-black">My Wallet</h1>
       </header>
 
-      <div className="mx-5 mt-4 flex h-[140px] flex-col items-center justify-center overflow-hidden rounded-[60px] bg-[#008000] text-white">
+      <div className="mx-5 mt-4 flex h-[140px] flex-col items-center justify-center overflow-hidden rounded-[30px] bg-[#008000] text-white">
         <div className="relative flex h-full w-full flex-col items-center justify-center">
           <svg
             aria-hidden="true"
@@ -197,43 +198,82 @@ export default function WalletPage() {
             preserveAspectRatio="xMidYMid slice"
             className="pointer-events-none absolute inset-0 h-full w-full"
           >
-            <g id="wallet-balance-contours" fill="none" stroke="white" strokeOpacity=".16" strokeWidth="1">
-              <path d="M-15 32C4 8 42 5 66 20s31 39 15 54-45 8-53 27 17 37 7 56-37 19-57 2" />
-              <path d="M-7 32C11 15 39 14 58 25s23 28 11 41-38 10-47 29 15 31 7 47-29 17-44 4" />
-              <path d="M2 37C18 23 39 22 52 31s16 21 7 31-31 13-39 29 12 25 6 37-22 14-35 5" />
-              <path d="M78-15C59 6 73 23 96 24s37-13 57-5 24 28 8 42-46 6-51 26 22 34 8 53-45 14-58 30" />
-              <path d="M88-11C73 6 82 17 101 19s33-12 48-5 17 20 5 31-39 7-44 25 18 27 7 41-37 13-51 30" />
-              <path d="M172-12C153 7 166 27 190 26s39-16 58-6 22 29 4 43-45 5-51 25 20 33 7 52-41 16-57 31" />
-              <path d="M181-7C168 8 178 20 197 21s33-13 48-5 15 20 2 31-37 7-42 24 17 26 6 40-35 15-49 29" />
-              <path d="M266-16C248 4 262 24 285 23s39-17 58-7 22 29 3 43-44 7-50 26 20 32 7 51-40 17-55 33" />
-              <path d="M275-10C262 5 272 17 291 18s33-14 48-6 15 20 2 31-36 8-42 25 17 26 6 40-34 15-48 30" />
-              <path d="M353-10C337 6 348 22 367 22s32-13 47-5 19 23 5 34-38 8-43 25 17 26 7 40-33 13-46 28" />
+            <defs>
+              <path
+                id="wallet-topographic-landform-a"
+                d="M0-62c15-1 25 13 39 14s22 12 18 26 9 25 0 41-26 14-34 29-29 18-44 8-13-23-26-32-15-30-6-44 11-21 22-28 21-14 31-14Z"
+              />
+              <path
+                id="wallet-topographic-landform-b"
+                d="M-8-60c17-8 27 8 41 13s22 18 17 31 4 22-7 34-28 10-39 26-31 14-43 2-9-26-21-37-8-31 4-43 29-18 48-26Z"
+              />
+              <path
+                id="wallet-topographic-landform-c"
+                d="M4-59c12 7 29 3 38 16s8 25 17 36 4 27-10 35-20 21-35 31-34 4-41-10-24-18-29-33 1-27-4-40 8-26 23-30 27-11 41-5Z"
+              />
+            </defs>
+            <g fill="none" stroke="white" strokeOpacity=".16" strokeWidth="1">
+              <g transform="translate(24 76) rotate(-12)">
+                <use href="#wallet-topographic-landform-a" />
+                <use href="#wallet-topographic-landform-a" transform="scale(.82)" />
+                <use href="#wallet-topographic-landform-a" transform="scale(.64)" />
+                <use href="#wallet-topographic-landform-a" transform="scale(.46)" />
+                <use href="#wallet-topographic-landform-a" transform="scale(.28)" />
+              </g>
+              <g transform="translate(124 4) rotate(18)">
+                <use href="#wallet-topographic-landform-b" />
+                <use href="#wallet-topographic-landform-b" transform="scale(.82)" />
+                <use href="#wallet-topographic-landform-b" transform="scale(.64)" />
+                <use href="#wallet-topographic-landform-b" transform="scale(.46)" />
+                <use href="#wallet-topographic-landform-b" transform="scale(.28)" />
+              </g>
+              <g transform="translate(232 87) rotate(-8)">
+                <use href="#wallet-topographic-landform-c" />
+                <use href="#wallet-topographic-landform-c" transform="scale(.82)" />
+                <use href="#wallet-topographic-landform-c" transform="scale(.64)" />
+                <use href="#wallet-topographic-landform-c" transform="scale(.46)" />
+                <use href="#wallet-topographic-landform-c" transform="scale(.28)" />
+              </g>
+              <g transform="translate(365 24) rotate(14)">
+                <use href="#wallet-topographic-landform-a" />
+                <use href="#wallet-topographic-landform-a" transform="scale(.82)" />
+                <use href="#wallet-topographic-landform-a" transform="scale(.64)" />
+                <use href="#wallet-topographic-landform-a" transform="scale(.46)" />
+                <use href="#wallet-topographic-landform-a" transform="scale(.28)" />
+              </g>
+              <g transform="translate(368 153) rotate(-21)">
+                <use href="#wallet-topographic-landform-b" />
+                <use href="#wallet-topographic-landform-b" transform="scale(.82)" />
+                <use href="#wallet-topographic-landform-b" transform="scale(.64)" />
+                <use href="#wallet-topographic-landform-b" transform="scale(.46)" />
+                <use href="#wallet-topographic-landform-b" transform="scale(.28)" />
+              </g>
             </g>
-            <use
-              href="#wallet-balance-contours"
-              transform="translate(200 75) scale(.94) translate(-200 -75)"
-              opacity=".65"
-            />
-            <use
-              href="#wallet-balance-contours"
-              transform="translate(200 75) scale(.88) translate(-200 -75)"
-              opacity=".48"
-            />
-            <use
-              href="#wallet-balance-contours"
-              transform="translate(200 75) scale(.82) translate(-200 -75)"
-              opacity=".35"
-            />
           </svg>
           <span className="relative flex items-center gap-1 text-[14px] font-normal text-white/90">
             Available Balance
-            <svg aria-hidden="true" viewBox="0 0 24 24" className="h-3 w-3" fill="none">
-              <path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z" stroke="currentColor" strokeWidth="1.5" />
-              <circle cx="12" cy="12" r="2.5" stroke="currentColor" strokeWidth="1.5" />
-            </svg>
+            <button
+              type="button"
+              onClick={() => setIsBalanceVisible((visible) => !visible)}
+              aria-label={isBalanceVisible ? "Hide balance" : "Show balance"}
+              aria-pressed={!isBalanceVisible}
+              className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="h-3 w-3" fill="none">
+                <path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z" stroke="currentColor" strokeWidth="1.5" />
+                <circle cx="12" cy="12" r="2.5" stroke="currentColor" strokeWidth="1.5" />
+                {!isBalanceVisible && (
+                  <path d="m3 3 18 18" stroke="currentColor" strokeWidth="1.5" />
+                )}
+              </svg>
+            </button>
           </span>
-          <span className="relative mt-2 text-[36px] font-bold leading-none">
-            {isLoading ? "Loading..." : formatNaira(wallet?.available_kobo ?? 0)}
+          <span className="relative mt-2 text-[36px] font-bold leading-none" aria-live="polite">
+            {isLoading
+              ? "Loading..."
+              : isBalanceVisible
+                ? formatNaira(wallet?.available_kobo ?? 0)
+                : "₦••••••••"}
           </span>
         </div>
       </div>
