@@ -158,11 +158,11 @@ export default function WalletPage() {
   return (
     <>
     <section className="min-h-screen bg-white pb-8 pt-[env(safe-area-inset-top)] md:hidden">
-      <header className="flex h-10 items-center gap-3 border-b border-[#e5e5e5] px-4">
+      <header className="flex h-[60px] items-center gap-3 border-b border-[#e5e5e5] px-4">
         <Link href="/profile" aria-label="Back to profile" className="text-black">
           <ArrowLeft02Icon size={18} strokeWidth={1.8} />
         </Link>
-        <h1 className="text-[14px] font-medium text-black">My Wallet</h1>
+        <h1 className="text-[20px] font-semibold text-black">My Wallet</h1>
       </header>
 
       <div className="mx-5 mt-3 flex h-[88px] flex-col items-center justify-center overflow-hidden rounded-[30px] bg-[#078a12] text-white">
@@ -206,14 +206,14 @@ export default function WalletPage() {
             setNotice("");
             setIsAddMoneyOpen(true);
           }}
-          className="h-[34px] flex-1 rounded-full border border-black bg-white text-[10px] font-medium text-black"
+          className="inline-flex min-h-[42px] flex-1 items-center justify-center rounded-full border border-black bg-[#008000] px-4 text-sm font-semibold text-white shadow-[0_3px_0_#000] transition-transform active:translate-y-0.5"
         >
           Add Money
         </button>
         <button
           type="button"
           onClick={() => setNotice("Wallet withdrawals are not available yet.")}
-          className="h-[34px] flex-1 rounded-full border border-black bg-white text-[10px] font-medium text-black"
+          className="inline-flex min-h-[42px] flex-1 items-center justify-center rounded-full border border-black bg-white px-4 text-sm font-semibold text-black shadow-[0_3px_0_#000] transition-transform active:translate-y-0.5"
         >
           Withdraw
         </button>
