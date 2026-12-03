@@ -7,6 +7,7 @@ import { GoogleOAuthProvider } from '@react-oauth/google';
 import { Toaster } from 'react-hot-toast';
 import { GridProvider } from '@/context/GridContext';
 import { CartProvider } from '@/context/CartContext';
+import PwaNotificationBadge from '@/components/layout/PwaNotificationBadge';
 
 export function Providers({ children }: { children: ReactNode }) {
   useEffect(() => {
@@ -51,6 +52,7 @@ export function Providers({ children }: { children: ReactNode }) {
       refetchInterval={5 * 60}
       refetchOnWindowFocus
     >
+      <PwaNotificationBadge />
       <CartProvider>
         <GridProvider>
           {children}

@@ -110,20 +110,6 @@ export default function SignupPage() {
                         {isLoading ? 'Signing Up...' : 'Sign Up'}
                     </button>
                     <Link href="/" className="auth-social-button mt-[12px] no-underline">
-                        <svg
-                            aria-hidden="true"
-                            width="18"
-                            height="18"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="1.8"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                        >
-                            <circle cx="12" cy="8" r="4" />
-                            <path d="M5 21a7 7 0 0 1 14 0" />
-                        </svg>
                         <span>Continue as Guest</span>
                     </Link>
                 </form>

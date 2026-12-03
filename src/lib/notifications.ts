@@ -60,6 +60,25 @@ export const getNotifications = async (token: string) => {
   return getNotificationList(response.data);
 };
 
+export const getUnreadNotificationCount = async (token: string) => {
+  const response = await axios.get(
+    `${getApiUrl()}/api/notifications/unread-count/`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  const data: unknown = response.data;
+  if (
+    typeof data !== "object" ||
+    data === null ||
+    !("count" in data) ||
+    typeof data.count !== "number" ||
+    !Number.isInteger(data.count) ||
+    data.count < 0
+  ) {
+    throw new Error("Notifications API returned an invalid unread count.");
+  }
+  return data.count;
+};
+
 export const markNotificationRead = async (id: number, token: string) => {
   const response = await axios.post(
     `${getApiUrl()}/api/notifications/${id}/read/`,
