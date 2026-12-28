@@ -263,15 +263,74 @@ export const getWalletTopUp = (token: string, topupId: string) =>
     token,
   );
 
-export const shipEscrowOrder = (token: string, orderId: string) =>
-  request<{ id: string; status: string }>(
+export type ShipmentDetails =
+  | { delivery_method: "meetup" }
+  | { delivery_method: "dispatch"; rider_name: string; rider_phone: string };
+
+export const shipEscrowOrder = (
+  token: string,
+  orderId: string,
+  shipment: ShipmentDetails = { delivery_method: "meetup" },
+) =>
+  request<{ id: string; status: string; release_at: string | null }>(
     `/orders/${encodeURIComponent(orderId)}/ship/`,
     token,
     {
       method: "POST",
-      body: JSON.stringify({ delivery_method: "meetup" }),
+      body: JSON.stringify(shipment),
     },
   );
+
+export interface BankAccount {
+  id: number;
+  bank_code?: string;
+  bank_name: string;
+  account_name: string;
+  account_number: string;
+  is_active: boolean;
+  cooling_off_until: string | null;
+}
+
+export interface Payout {
+  id: string;
+  reference: string;
+  amount_kobo: number;
+  fee_kobo?: number;
+  status: string;
+  created_at?: string;
+}
+
+export const getBankAccounts = (token: string) =>
+  request<{ accounts: BankAccount[] }>("/bank-accounts/", token);
+
+export const createBankAccount = (
+  token: string,
+  account: {
+    bank_code: string;
+    bank_name: string;
+    account_number: string;
+    account_name: string;
+  },
+) =>
+  request<BankAccount>("/bank-accounts/", token, {
+    method: "POST",
+    body: JSON.stringify(account),
+  });
+
+export const getPayouts = (token: string) =>
+  request<{ available_kobo: number; payouts: Payout[] }>("/payouts/", token);
+
+export const createPayout = (
+  token: string,
+  idempotencyKey: string,
+  bankAccountId: number,
+  amountKobo: number,
+) =>
+  request<Payout>("/payouts/", token, {
+    method: "POST",
+    headers: { "Idempotency-Key": idempotencyKey },
+    body: JSON.stringify({ bank_account_id: bankAccountId, amount_kobo: amountKobo }),
+  });
 
 export const confirmEscrowReceipt = (token: string, orderId: string) =>
   request<{ id: string; status: string }>(

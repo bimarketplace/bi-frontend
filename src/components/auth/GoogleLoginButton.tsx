@@ -2,6 +2,7 @@
 
 import { signIn } from 'next-auth/react';
 import { useState } from 'react';
+import { callbackFromLocation } from '@/lib/callbackUrl';
 
 export default function GoogleLoginButton() {
     const [isLoading, setIsLoading] = useState(false);
@@ -11,7 +12,7 @@ export default function GoogleLoginButton() {
         try {
             // This will trigger the NextAuth OAuth flow
             // which is already configured in src/app/api/auth/[...nextauth]/route.ts
-            await signIn('google', { callbackUrl: '/' });
+            await signIn('google', { callbackUrl: callbackFromLocation() });
         } catch (error) {
             console.error('Google Login Error:', error);
             setIsLoading(false);

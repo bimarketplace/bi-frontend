@@ -10,6 +10,7 @@ import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { startConversation } from "@/lib/chat";
 import { getAuthErrorMessage } from "@/lib/auth";
+import { loginUrlFor } from "@/lib/callbackUrl";
 
 interface ProductModalProps {
   product: ProductType;
@@ -36,7 +37,7 @@ const ProductModal = ({ product, onClose }: ProductModalProps) => {
     setTimeout(onClose, 300);
   };
 
-  const handleAddToCart = () => {
+  const handleAddToCart = (goToCheckout = false) => {
     if (!isReady) {
       toast.error("Your cart is still loading. Please try again.");
       return;
@@ -44,8 +45,8 @@ const ProductModal = ({ product, onClose }: ProductModalProps) => {
 
     try {
       addToCart(product, quantity);
-      toast.success(`${quantity}x ${product.name} added to cart!`);
-      openCart();
+      if (!goToCheckout) toast.success(`${quantity}x ${product.name} added to cart!`);
+      openCart({ checkout: goToCheckout });
       handleClose();
     } catch (error) {
       console.error("Failed to add product to cart:", error);
@@ -84,7 +85,8 @@ const ProductModal = ({ product, onClose }: ProductModalProps) => {
 
   const handleChatSeller = async () => {
     if (!session?.access_token) {
-      toast.error("Please sign in to chat with the seller");
+      toast("Sign in to message the vendor.");
+      router.push(loginUrlFor(`/products/${product.id}?openModal=1`));
       return;
     }
 
@@ -247,7 +249,7 @@ const ProductModal = ({ product, onClose }: ProductModalProps) => {
           <div className="flex flex-col gap-3">
             <button
               type="button"
-              onClick={handleAddToCart}
+              onClick={() => handleAddToCart(true)}
               disabled={!isReady}
               className="min-h-[52px] w-full rounded-full border border-black bg-[#008000] text-sm font-semibold text-white shadow-[0_3px_0_#000] transition-transform active:translate-y-0.5 disabled:opacity-50"
             >
@@ -255,7 +257,7 @@ const ProductModal = ({ product, onClose }: ProductModalProps) => {
             </button>
             <button
               type="button"
-              onClick={handleAddToCart}
+              onClick={() => handleAddToCart(false)}
               disabled={!isReady}
               className="min-h-[52px] w-full rounded-full border border-black bg-white text-sm font-semibold text-zinc-950 shadow-[0_3px_0_#000] transition-transform active:translate-y-0.5 disabled:opacity-50"
             >

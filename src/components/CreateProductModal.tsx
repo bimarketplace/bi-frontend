@@ -1,4 +1,5 @@
 "use client";
+import { apiErrorMessage } from "@/lib/apiError";
 
 import React, { useState, useEffect } from "react";
 import { Cancel01Icon } from "hugeicons-react";
@@ -53,7 +54,7 @@ const CreateProductModal = ({ onClose, onSuccess }: CreateProductModalProps) => 
         router.refresh();
     } catch (error: any) {
         console.error("List error:", error);
-        const msg = error.response?.data?.detail || "Failed to list product";
+        const msg = apiErrorMessage(error, "Failed to list product");
         toast.error(msg);
     } finally {
         setIsLoading(false);

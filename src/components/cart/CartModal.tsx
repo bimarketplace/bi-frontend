@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import {
   ArrowLeft02Icon,
@@ -18,11 +18,43 @@ import type { EscrowCartItem } from "@/lib/escrow";
 import {
   clearGuestCartMerge,
   createEscrowCheckout,
+  createWalletTopUp,
   getWallet,
+  getWalletTopUp,
   mergeGuestCart,
 } from "@/lib/escrow";
+import {
+  DELIVERY_DRAFT_KEY,
+  RESUME_CHECKOUT_KEY,
+} from "@/lib/checkoutResume";
 
 const CHECKOUT_IDEMPOTENCY_KEY = "biMarketplace.escrowCheckoutIdempotencyKey";
+
+type DeliveryDetails = { full_name: string; address: string; phone: string; notes: string };
+
+const EMPTY_DELIVERY: DeliveryDetails = { full_name: "", address: "", phone: "", notes: "" };
+
+const loadDeliveryDraft = (): DeliveryDetails => {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(DELIVERY_DRAFT_KEY) ?? "null");
+    if (typeof saved !== "object" || saved === null) return EMPTY_DELIVERY;
+    const read = (key: keyof DeliveryDetails) =>
+      key in saved && typeof (saved as Record<string, unknown>)[key] === "string"
+        ? ((saved as Record<string, string>)[key])
+        : "";
+    return {
+      full_name: read("full_name"),
+      address: read("address"),
+      phone: read("phone"),
+      notes: read("notes"),
+    };
+  } catch {
+    return EMPTY_DELIVERY;
+  }
+};
+
+const hasDeliveryDetails = (delivery: DeliveryDetails) =>
+  Boolean(delivery.full_name.trim() && delivery.address.trim() && delivery.phone.trim());
 
 const parseNairaPrice = (price: string) => Number(price.replace(/,/g, ""));
 
@@ -95,21 +127,22 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
     updateQuantity,
     clearCart,
     itemCount,
+    isCheckoutRequested,
   } = useCart();
   const [isOpening, setIsOpening] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [step, setStep] = useState<"cart" | "delivery">("cart");
   const [walletBalanceKobo, setWalletBalanceKobo] = useState<number | null>(null);
-  const [isAddressEditing, setIsAddressEditing] = useState(true);
-  const [isNotesEditing, setIsNotesEditing] = useState(false);
+  const [delivery, setDelivery] = useState<DeliveryDetails>(loadDeliveryDraft);
+  const [isAddressEditing, setIsAddressEditing] = useState(() => !hasDeliveryDetails(delivery));
+  const [isNotesEditing, setIsNotesEditing] = useState(() => Boolean(delivery.notes));
   const [showPaymentInfo, setShowPaymentInfo] = useState(false);
-  const [delivery, setDelivery] = useState({
-    full_name: "",
-    address: "",
-    phone: "",
-    notes: "",
-  });
+  const autoCheckoutStarted = useRef(false);
+
+  useEffect(() => {
+    localStorage.setItem(DELIVERY_DRAFT_KEY, JSON.stringify(delivery));
+  }, [delivery]);
 
   useEffect(() => {
     const timer = setTimeout(() => setIsOpening(true), 10);
@@ -155,7 +188,7 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
           replaceItems(mapServerCartItems(serverCart.items, items));
           const wallet = await getWallet(session.access_token);
           setWalletBalanceKobo(wallet.available_kobo);
-          setIsAddressEditing(true);
+          setIsAddressEditing(!hasDeliveryDetails(delivery));
           toast.dismiss(toastId);
           setStep("delivery");
         }
@@ -226,6 +259,7 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
 
       clearGuestCartMerge(accountKey);
       localStorage.removeItem(CHECKOUT_IDEMPOTENCY_KEY);
+      localStorage.removeItem(RESUME_CHECKOUT_KEY);
       clearCart();
       toast.success("Order paid from your wallet.", { id: toastId });
       handleClose();
@@ -234,6 +268,72 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
       console.error("Escrow checkout failed:", error);
       toast.error(
         error instanceof Error ? error.message : "Unable to start checkout. Please try again.",
+        { id: toastId, duration: 6000 },
+      );
+      setIsSubmitting(false);
+    }
+  };
+
+  const totalKobo = Math.round(totalPrice * 100);
+  const shortfallKobo =
+    walletBalanceKobo === null ? 0 : Math.max(0, totalKobo - walletBalanceKobo);
+  const needsTopUp = step === "delivery" && shortfallKobo > 0;
+
+  // Opened from "Buy Now" or after a wallet top-up: go straight to delivery and payment.
+  useEffect(() => {
+    if (
+      !isCheckoutRequested ||
+      autoCheckoutStarted.current ||
+      !isReady ||
+      sessionStatus === "loading" ||
+      items.length === 0 ||
+      step !== "cart"
+    ) {
+      return;
+    }
+    autoCheckoutStarted.current = true;
+    void handleCheckout();
+    // handleCheckout reads the latest cart and session; it only needs to run once here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isCheckoutRequested, isReady, sessionStatus, items.length, step]);
+
+  const handleTopUpShortfall = async () => {
+    if (!session?.access_token || isSubmitting || shortfallKobo <= 0) return;
+    if (!hasDeliveryDetails(delivery)) {
+      toast.error("Add your name, delivery address, and phone number first.");
+      setIsAddressEditing(true);
+      return;
+    }
+
+    setIsSubmitting(true);
+    const toastId = toast.loading("Preparing your top-up...");
+    try {
+      let topup = await createWalletTopUp(
+        session.access_token,
+        crypto.randomUUID(),
+        shortfallKobo,
+      );
+      for (let attempt = 0; !topup.authorization_url && topup.status !== "paid" && attempt < 10; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        topup = await getWalletTopUp(session.access_token, topup.id);
+      }
+      if (topup.status === "paid") {
+        const wallet = await getWallet(session.access_token);
+        setWalletBalanceKobo(wallet.available_kobo);
+        toast.success("Top-up confirmed. You can pay now.", { id: toastId });
+        setIsSubmitting(false);
+        return;
+      }
+      if (!topup.authorization_url) {
+        throw new Error("Payment setup is still pending. No funds have been added yet. Please try again shortly.");
+      }
+      localStorage.setItem(RESUME_CHECKOUT_KEY, "1");
+      toast.loading("Opening Paystack...", { id: toastId });
+      window.location.assign(topup.authorization_url);
+    } catch (error) {
+      console.error("Checkout top-up failed:", error);
+      toast.error(
+        error instanceof Error ? error.message : "Could not start the top-up.",
         { id: toastId, duration: 6000 },
       );
       setIsSubmitting(false);
@@ -469,11 +569,12 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
                     </span>
                   </span>
                 </div>
-                {walletBalanceKobo !== null && walletBalanceKobo < Math.round(totalPrice * 100) && (
+                {needsTopUp && (
                   <p className="mt-2 text-[12px] text-[#9a5600]">
-                    Your balance is too low.{" "}
+                    You need {formatNaira(shortfallKobo / 100)} more to pay for this order. Top up below and
+                    you will come straight back here.{" "}
                     <Link href="/wallet" onClick={handleClose} className="font-semibold text-[#008000] underline">
-                      Add money
+                      Open wallet
                     </Link>
                   </p>
                 )}
@@ -498,8 +599,8 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
                             </div>
                             <div className="min-w-0 flex-1 text-[14px] leading-5 text-[#222]">
                               <p className="font-medium">{item.product.name} (x{item.quantity})</p>
-                              <p className="mt-1">Estimated delivery: Confirmed by vendor</p>
-                              <p className="mt-2 text-[#555]">Delivery fee is paid on delivery.</p>
+                              <p className="mt-1">Delivery: arranged with the vendor in chat</p>
+                              <p className="mt-2 text-[#555]">Any delivery fee is agreed with the vendor and paid on delivery.</p>
                             </div>
                           </div>
                         ))}
@@ -541,19 +642,21 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
               )}
             </div>
             <button 
-              onClick={handleCheckout}
-              disabled={isSubmitting || !isReady || sessionStatus === "loading"}
+              onClick={needsTopUp ? handleTopUpShortfall : handleCheckout}
+              disabled={isSubmitting || !isReady || sessionStatus === "loading" || (step === "delivery" && walletBalanceKobo === null)}
               className="flex h-[52px] w-full items-center justify-center rounded-full border border-black bg-[#008000] px-4 text-[14px] font-semibold text-white shadow-[0_3px_0_#000] transition-transform active:translate-y-0.5 disabled:opacity-50"
             >
               {isSubmitting
                 ? "Processing..."
                 : step === "cart"
                   ? `Checkout (${itemCount} Items)`
-                  : `Pay ${formatNaira(totalPrice)}`}
+                  : needsTopUp
+                    ? `Top up ${formatNaira(shortfallKobo / 100)} and continue`
+                    : `Pay ${formatNaira(totalPrice)}`}
             </button>
             {step === "cart" && (
               <p className="mt-7 text-center text-[14px] text-[#c5c5c5]">
-                Delivery fees will be paid on delivery.
+                Any delivery fee is agreed with the vendor and paid on delivery.
               </p>
             )}
           </div>

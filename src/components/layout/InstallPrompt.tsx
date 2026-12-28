@@ -1,6 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
+
+// Pages where someone is signing in, paying or talking to a vendor: never cover them with the prompt.
+const QUIET_PATHS = ['/auth', '/reset-password', '/verify-email', '/wallet', '/orders', '/checkout', '/chat', '/products/new', '/products/edit'];
+
+// Give people a moment to look around before asking them to install.
+const IOS_PROMPT_DELAY_MS = 15000;
 import Image from 'next/image';
 import { 
   Download01Icon, 
@@ -11,6 +18,8 @@ import {
 } from 'hugeicons-react';
 
 export default function InstallPrompt() {
+  const pathname = usePathname();
+  const isQuietPage = QUIET_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const [showPrompt, setShowPrompt] = useState(false);
   const [isIos, setIsIos] = useState(false);
@@ -33,9 +42,10 @@ export default function InstallPrompt() {
     setIsIos(isIosDevice);
     setIsStandalone(isStandaloneMode);
 
-    // If it's iOS and not in standalone mode, show our custom instruction prompt
+    // If it's iOS and not in standalone mode, show our custom instruction prompt after a short delay
+    let iosTimer: ReturnType<typeof setTimeout> | null = null;
     if (isIosDevice && !isStandaloneMode) {
-      setShowPrompt(true);
+      iosTimer = setTimeout(() => setShowPrompt(true), IOS_PROMPT_DELAY_MS);
     }
 
     // Listen for beforeinstallprompt event (non-iOS browsers)
@@ -50,6 +60,7 @@ export default function InstallPrompt() {
     window.addEventListener('beforeinstallprompt', handler);
 
     return () => {
+      if (iosTimer) clearTimeout(iosTimer);
       window.removeEventListener('beforeinstallprompt', handler);
     };
   }, []);
@@ -74,7 +85,7 @@ export default function InstallPrompt() {
     setShowPrompt(false);
   };
 
-  if (!showPrompt || isStandalone) return null;
+  if (!showPrompt || isStandalone || isQuietPage) return null;
 
   return (
     <div className="fixed bottom-6 left-4 right-4 md:left-auto md:right-8 md:w-[400px] z-[100] animate-in slide-in-from-bottom-10 duration-500">

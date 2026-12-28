@@ -7,10 +7,11 @@ import GoogleLoginButton from '@/components/auth/GoogleLoginButton';
 import PasswordInput from '@/components/auth/PasswordInput';
 import Link from 'next/link';
 import { getAuthErrorMessage, register } from '@/lib/auth';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { saveAccountType, type AccountType } from '@/lib/accountType';
 import { toast } from 'react-hot-toast';
 
-export default function SignupPage() {
+export default function SignupPage({ accountType = null }: { accountType?: AccountType | null }) {
     const [formData, setFormData] = useState({
         username: '',
         email: '',
@@ -20,9 +21,21 @@ export default function SignupPage() {
     const [isLoading, setIsLoading] = useState(false);
     const [status, setStatus] = useState<'idle' | 'success' | 'error'>('idle');
     const [errorMessage, setErrorMessage] = useState('');
+    const isVendor = accountType === 'business';
+
+    useEffect(() => {
+        if (accountType) saveAccountType(accountType);
+    }, [accountType]);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (formData.password1 !== formData.password2) {
+            const message = 'The two passwords do not match.';
+            setStatus('error');
+            setErrorMessage(message);
+            toast.error(message);
+            return;
+        }
         setIsLoading(true);
         setStatus('idle');
         setErrorMessage('');
@@ -56,7 +69,7 @@ export default function SignupPage() {
     }
 
     return (
-        <AuthLayout title="Welcome to BI Marketplace.">
+        <AuthLayout title={isVendor ? "Create your vendor account." : "Welcome to BI Marketplace."}>
             <div className="flex flex-1 flex-col pt-[3px]">
                 <form className="flex flex-col gap-[16px]" onSubmit={handleSubmit}>
                     {status === 'error' && (
@@ -89,14 +102,17 @@ export default function SignupPage() {
                     />
                     <PasswordInput
                         value={formData.password1}
-                        onChange={(password1) => setFormData({
-                            ...formData,
-                            password1,
-                            password2: password1,
-                        })}
+                        onChange={(password1) => setFormData({ ...formData, password1 })}
                         placeholder="Enter Password"
                         autoComplete="new-password"
                         ariaLabel="Password"
+                    />
+                    <PasswordInput
+                        value={formData.password2}
+                        onChange={(password2) => setFormData({ ...formData, password2 })}
+                        placeholder="Confirm Password"
+                        autoComplete="new-password"
+                        ariaLabel="Confirm password"
                     />
 
                     <p className="mt-1 px-1 text-[13px] leading-5 text-zinc-500">
@@ -122,7 +138,7 @@ export default function SignupPage() {
                 </div>
 
                 <p className="mt-auto pt-8 text-center text-sm leading-5 text-zinc-500">
-                    Already have a personal account?{' '}
+                    Already have an account?{' '}
                     <Link href="/auth/login" className="font-semibold text-[#008000] no-underline">
                         Log In
                     </Link>

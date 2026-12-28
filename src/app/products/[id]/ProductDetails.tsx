@@ -5,6 +5,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { fetchProductById, addComment, castVote, shareProduct } from "@/lib/products";
 import { startConversation } from "@/lib/chat";
+import { loginUrlFor } from "@/lib/callbackUrl";
 import { getAuthErrorMessage } from "@/lib/auth";
 import { toast } from "react-hot-toast";
 import { useCart } from "@/context/CartContext";
@@ -68,8 +69,7 @@ export default function ProductDetails({ initialProduct, id }: { initialProduct:
 
         try {
             addToCart(product);
-            toast.success(`${product.name} added to cart!`);
-            openCart();
+            openCart({ checkout: true });
         } catch (error) {
             console.error("Failed to add product to cart:", error);
             toast.error(error instanceof Error ? error.message : "Could not add this product to your cart.");
@@ -160,8 +160,8 @@ export default function ProductDetails({ initialProduct, id }: { initialProduct:
 
     const handleChatSeller = async () => {
         if (!session?.access_token) {
-            toast.error("Please sign in to chat with the seller");
-            // Optional: router.push('/auth/login')
+            toast("Sign in to message the vendor.");
+            router.push(loginUrlFor());
             return;
         }
 

@@ -173,7 +173,7 @@ export const createProduct = async (data: ProductCreateData, token: string) => {
     formData.append('description', data.description);
     if (data.product_type) formData.append('product_type', data.product_type);
     if (data.image) formData.append('image', data.image);
-    if (data.category) formData.append('category', data.category.toString());
+    if (data.category) formData.append('category_id', data.category.toString());
 
     const response = await axios.post(`${getApiUrl()}/api/products/`, formData, {
         headers: {
@@ -200,7 +200,7 @@ export const updateProduct = async (id: number, data: Partial<ProductCreateData>
     if (data.description) formData.append('description', data.description);
     if (data.product_type) formData.append('product_type', data.product_type);
     if (data.image) formData.append('image', data.image);
-    if (data.category) formData.append('category', data.category.toString());
+    if (data.category) formData.append('category_id', data.category.toString());
 
     const response = await axios.patch(`${getApiUrl()}/api/products/${id}/`, formData, {
         headers: {

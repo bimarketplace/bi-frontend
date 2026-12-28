@@ -4,13 +4,10 @@ import Link from "next/link";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { FavouriteIcon, StarIcon, ThumbsUpIcon, ThumbsDownIcon, Message01Icon, Search02Icon, GridIcon, ArrowRight01Icon, Location01Icon, ArrowDown01Icon, UserCircleIcon, CheckmarkBadge01Icon } from "hugeicons-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useSession } from "next-auth/react";
 import { Avatar } from "@/components/layout/Navbar";
-import { useGrid } from "@/context/GridContext";
 import { Category } from "@/lib/categories";
 import { fetchProductsPage, Product as ProductType } from "@/lib/products";
 import { fetchStates, fetchLGAs, State, LGA } from "@/lib/locations";
-import { fetchUserProfile } from "@/lib/auth";
 import toast from "react-hot-toast";
 import ProductModal from "./ProductModal";
 import { Container } from './layout/Container';
@@ -24,13 +21,32 @@ const AlertIcon = () => (
 );
 
 // Empty state component
-const EmptyState = ({ message = "No products available" }: { message?: string }) => (
+const EmptyState = ({
+  message = "No products available",
+  onClearFilters,
+}: {
+  message?: string;
+  onClearFilters?: () => void;
+}) => (
   <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
     <div className="bg-gray-100 rounded-full p-6 mb-4">
       <AlertIcon />
     </div>
     <h3 className="text-lg font-semibold text-gray-700 mb-2">{message}</h3>
-    <p className="text-sm text-gray-500">Check back later for new products</p>
+    {onClearFilters ? (
+      <>
+        <p className="text-sm text-gray-500">Try another search, or see everything on the marketplace.</p>
+        <button
+          type="button"
+          onClick={onClearFilters}
+          className="mt-4 rounded-full border border-black bg-white px-5 py-2 text-sm font-semibold text-zinc-950 shadow-[0_2px_0_#000] transition-transform active:translate-y-0.5"
+        >
+          Show all products
+        </button>
+      </>
+    ) : (
+      <p className="text-sm text-gray-500">Check back later for new products</p>
+    )}
   </div>
 );
 
@@ -176,8 +192,7 @@ export default function Products({
   initialPrev?: string | null;
   initialCount?: number;
 }) {
-  const { data: session } = useSession();
-  const { columns, toggleColumns } = useGrid();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const [search, setSearch] = useState(searchParams.get('search') || "");
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(
@@ -208,29 +223,16 @@ export default function Products({
   const [isFetchingPage, setIsFetchingPage] = useState(false);
   const [pageError, setPageError] = useState<string | null>(null);
 
-  // Load locations and user default location
+  // Load the location filter options. Filters start empty so everyone sees every product.
   useEffect(() => {
-    console.log("[Filters] Initializing filters. Session status:", !!session);
     const initFilters = async () => {
       try {
         const statesData = await fetchStates();
-        console.log("[Filters] States loaded:", statesData?.length);
         setLocationStates(Array.isArray(statesData) ? statesData : []);
-
-        try {
-          if (session?.access_token) {
-            const profile = await fetchUserProfile((session as any).access_token);
-            if (profile.state) {
-              setSelectedStateId(profile.state.toString());
-              const lgasData = await fetchLGAs(profile.state);
-              setLocationLgas(Array.isArray(lgasData) ? lgasData : []);
-              if (profile.lga) {
-                setSelectedLgaId(profile.lga.toString());
-              }
-            }
-          }
-        } catch (profileError) {
-          console.error("Failed to load user profile for filters:", profileError);
+        const queryState = searchParams.get('state');
+        if (queryState) {
+          const lgasData = await fetchLGAs(Number(queryState));
+          setLocationLgas(Array.isArray(lgasData) ? lgasData : []);
         }
       } catch (error) {
         console.error("Init filters error:", error);
@@ -239,11 +241,48 @@ export default function Products({
       }
     };
     initFilters();
-  }, [session]);
+    // Runs once on mount; later URL changes are handled below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Keep the chosen filters in the URL so refresh and back keep them.
+  const updateUrl = (changes: Record<string, string | null>) => {
+    const params = new URLSearchParams(searchParams.toString());
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) params.set(key, value);
+      else params.delete(key);
+    }
+    const query = params.toString();
+    router.replace(query ? `/?${query}` : "/", { scroll: false });
+  };
+
+  const selectCategory = (categoryId: number | null) => {
+    setSelectedCategoryId(categoryId);
+    updateUrl({ category: categoryId ? String(categoryId) : null });
+  };
+
+  const clearLocation = () => {
+    setSelectedStateId("");
+    setSelectedLgaId("");
+    setLocationLgas([]);
+    updateUrl({ state: null, lga: null });
+  };
+
+  const clearAllFilters = () => {
+    setSearch("");
+    setSelectedCategoryId(null);
+    setSelectedStateId("");
+    setSelectedLgaId("");
+    setLocationLgas([]);
+    router.replace("/", { scroll: false });
+  };
+
+  const hasActiveFilters = Boolean(search || selectedCategoryId || selectedStateId || selectedLgaId);
 
   const handleStateChange = async (stateId: string) => {
     setSelectedStateId(stateId);
     setSelectedLgaId("");
+    updateUrl({ state: stateId || null, lga: null });
     if (stateId) {
       try {
         const lgasData = await fetchLGAs(Number(stateId));
@@ -265,9 +304,9 @@ export default function Products({
     const queryLga = searchParams.get('lga');
 
     setSearch(querySearch);
-    if (queryCategory) setSelectedCategoryId(Number(queryCategory));
-    if (queryState) setSelectedStateId(queryState);
-    if (queryLga) setSelectedLgaId(queryLga);
+    setSelectedCategoryId(queryCategory ? Number(queryCategory) : null);
+    setSelectedStateId(queryState || "");
+    setSelectedLgaId(queryLga || "");
   }, [searchParams]);
 
   const refreshProducts = useCallback(async () => {
@@ -392,7 +431,7 @@ export default function Products({
           <button
             type="button"
             aria-pressed={selectedCategoryId === null}
-            onClick={() => setSelectedCategoryId(null)}
+            onClick={() => selectCategory(null)}
             className={`flex-none snap-start rounded-full border border-black px-3 py-2 text-sm font-medium leading-5 shadow-[0_2px_0_#000] transition-transform active:translate-y-0.5 ${
               selectedCategoryId === null
                 ? "bg-[#008000] text-white"
@@ -407,7 +446,7 @@ export default function Products({
               key={category.id}
               type="button"
               aria-pressed={selectedCategoryId === category.id}
-              onClick={() => setSelectedCategoryId(category.id)}
+              onClick={() => selectCategory(category.id)}
               className={`flex-none snap-start rounded-full border border-black px-3 py-2 text-sm font-medium leading-5 shadow-[0_2px_0_#000] transition-transform active:translate-y-0.5 ${
                 selectedCategoryId === category.id
                   ? "bg-[#008000] text-white"
@@ -419,10 +458,7 @@ export default function Products({
           ))}
         </div>
 
-        {!session && <div className="h-2" />}
-
-        {session && (
-          <div className="flex flex-wrap items-center gap-3 mt-2">
+        <div className="flex flex-wrap items-center gap-3 mt-2">
             <CustomDropdown 
               placeholder="All States"
               value={selectedStateId}
@@ -436,7 +472,10 @@ export default function Products({
               placeholder="All LGAs"
               value={selectedLgaId}
               options={locationLgas}
-              onSelect={setSelectedLgaId}
+              onSelect={(lgaId) => {
+                setSelectedLgaId(lgaId);
+                updateUrl({ lga: lgaId || null });
+              }}
               isOpen={isLgaOpen}
               setIsOpen={setIsLgaOpen}
               disabled={!selectedStateId}
@@ -444,18 +483,13 @@ export default function Products({
 
             {(selectedStateId || selectedLgaId) && (
               <button
-                onClick={() => {
-                  setSelectedStateId("");
-                  setSelectedLgaId("");
-                  setLocationLgas([]);
-                }}
+                onClick={clearLocation}
                 className="px-4 py-2 text-[12px] font-bold text-red-500 hover:bg-red-50 rounded-full transition-colors flex items-center gap-1"
               >
                 <span>✕</span> Clear Filters
               </button>
             )}
           </div>
-        )}
 
         <div className="w-full mt-5">
           {pageError && (
@@ -476,7 +510,10 @@ export default function Products({
               ))}
             </div>
           ) : isEmptyState ? (
-            <EmptyState message="No matching products found" />
+            <EmptyState
+              message="No matching products found"
+              onClearFilters={hasActiveFilters ? clearAllFilters : undefined}
+            />
           ) : (
             <>
               <div className={`grid gap-6 justify-items-center transition-all duration-300 grid-cols-2 lg:grid-cols-4 w-full`}>

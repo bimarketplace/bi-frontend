@@ -1,7 +1,7 @@
 "use client";
 
 import { useSession, signOut } from "next-auth/react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -71,13 +71,14 @@ export const CloseIcon = () => (
 
 export default function Navbar() {
     const { data: session } = useSession();
-    const { openCart } = useCart();
+    const { openCart, itemCount } = useCart();
     const [isOffcanvasOpen, setIsOffcanvasOpen] = useState(false);
     const [resendStatus, setResendStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
 
     const user = session?.user;
     const isLoggedIn = !!session;
-    const isVerified = (user as any)?.is_verified ?? (user as any)?.email_verified ?? true;
+    // is_verified is the vendor badge, not email status; login already requires a confirmed email.
+    const isVerified = (user as any)?.email_verified ?? true;
 
     // Only end the session when the backend explicitly rejects the refresh token.
     useEffect(() => {
@@ -118,17 +119,39 @@ export default function Navbar() {
     const isNotificationsPage = pathname === '/notifications';
     const showMobileBottomNav = !isAuthPage && !isChatRoom && !isWalletPage;
 
-    const handleSearch = (value: string) => {
-        setSearchQuery(value);
-        const params = new URLSearchParams(searchParams.toString());
-        if (value) {
-            params.set('search', value);
+    const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    const applySearch = (value: string, mode: 'push' | 'replace') => {
+        const params = new URLSearchParams(pathname === '/' ? searchParams.toString() : '');
+        const trimmed = value.trim();
+        if (trimmed) {
+            params.set('search', trimmed);
         } else {
             params.delete('search');
         }
-        // Always redirect to home page for search results
-        router.push(`/?${params.toString()}`);
+        const query = params.toString();
+        // Search results always show on the home page
+        router[mode](query ? `/?${query}` : '/');
     };
+
+    // Submitting searches straight away and keeps one history entry.
+    const handleSearch = (value: string) => {
+        if (searchTimer.current) clearTimeout(searchTimer.current);
+        setSearchQuery(value);
+        applySearch(value, 'push');
+    };
+
+    // Typing updates results once the user pauses, without adding a history entry per letter.
+    const handleSearchInput = (value: string) => {
+        setSearchQuery(value);
+        if (searchTimer.current) clearTimeout(searchTimer.current);
+        if (pathname !== '/') return;
+        searchTimer.current = setTimeout(() => applySearch(value, 'replace'), 400);
+    };
+
+    useEffect(() => () => {
+        if (searchTimer.current) clearTimeout(searchTimer.current);
+    }, []);
 
     const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
 
@@ -182,14 +205,6 @@ export default function Navbar() {
 
                         {/* Right side actions & Menu Toggle */}
                         <div className="flex items-center gap-4 sm:gap-2">
-                            {!isLoggedIn ? (
-                                <Link
-                                    href="/auth/signup"
-                                    className="inline-flex min-h-[42px] items-center justify-center rounded-full border border-black bg-[#008000] px-5 text-sm font-semibold text-white shadow-[0_3px_0_#000] transition-transform active:translate-y-0.5"
-                                >
-                                    Sign Up
-                                </Link>
-                            ) : (
                                 <div className="flex gap-6 items-center justify-end max-[639px]:w-auto max-[639px]:gap-6">
                                     <button
                                         type="button"
@@ -202,21 +217,37 @@ export default function Navbar() {
                                     </button>
                                     <button
                                         type="button"
-                                        onClick={openCart}
-                                        aria-label="Shopping cart"
-                                        className="flex w-fit items-center justify-center text-black transition-opacity hover:opacity-60"
+                                        onClick={() => openCart()}
+                                        aria-label={itemCount > 0 ? `Shopping cart, ${itemCount} ${itemCount === 1 ? 'item' : 'items'}` : 'Shopping cart'}
+                                        className="relative flex w-fit items-center justify-center text-black transition-opacity hover:opacity-60"
                                     >
                                         <ShoppingCart02Icon size={24} strokeWidth={1.7} />
+                                        {itemCount > 0 && (
+                                            <span
+                                                aria-hidden="true"
+                                                className="absolute -right-2 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#008000] px-1 text-[10px] font-semibold leading-none text-white"
+                                            >
+                                                {itemCount > 99 ? '99+' : itemCount}
+                                            </span>
+                                        )}
                                     </button>
-                                    <Link
-                                        href="/notifications"
-                                        aria-label="Notifications"
-                                        className="flex w-fit items-center justify-center text-black transition-opacity hover:opacity-60"
-                                    >
-                                        <Notification01Icon size={24} strokeWidth={1.7} />
-                                    </Link>
+                                    {isLoggedIn ? (
+                                        <Link
+                                            href="/notifications"
+                                            aria-label="Notifications"
+                                            className="flex w-fit items-center justify-center text-black transition-opacity hover:opacity-60"
+                                        >
+                                            <Notification01Icon size={24} strokeWidth={1.7} />
+                                        </Link>
+                                    ) : (
+                                        <Link
+                                            href="/auth/signup"
+                                            className="inline-flex min-h-[42px] items-center justify-center rounded-full border border-black bg-[#008000] px-5 text-sm font-semibold text-white shadow-[0_3px_0_#000] transition-transform active:translate-y-0.5"
+                                        >
+                                            Sign Up
+                                        </Link>
+                                    )}
                                 </div>
-                            )}
                         </div>
                     </div>
 
@@ -237,7 +268,7 @@ export default function Navbar() {
                                 autoFocus={isMobileSearchOpen}
                                 className="flex-1 bg-transparent px-4 py-2 text-[14px] focus:outline-none text-gray-800 placeholder:text-gray-400 font-medium"
                                 value={searchQuery}
-                                onChange={(e) => handleSearch(e.target.value)}
+                                onChange={(e) => handleSearchInput(e.target.value)}
                             />
                             <button
                                 type="submit"

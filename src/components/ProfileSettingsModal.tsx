@@ -1,31 +1,46 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Cancel01Icon, Settings01Icon, WhatsappIcon, CheckmarkCircle01Icon } from "hugeicons-react";
+import { ArrowDown01Icon, ArrowLeft02Icon, Cancel01Icon, Settings01Icon, WhatsappIcon } from "hugeicons-react";
 import { useSession } from "next-auth/react";
 import toast from "react-hot-toast";
 import { updateProfile } from "@/lib/auth";
+import { apiErrorMessage } from "@/lib/apiError";
 import { fetchStates, fetchLGAs, State, LGA } from "@/lib/locations";
 
 interface ProfileSettingsModalProps {
-  initialData: { whatsapp_number: string; bio: string; first_name?: string; last_name?: string };
+  initialData: {
+    whatsapp_number: string;
+    bio: string;
+    first_name?: string;
+    last_name?: string;
+    state?: number | string | null;
+    lga?: number | string | null;
+  };
   onClose: () => void;
   onSuccess?: () => void;
 }
+
+// Same field look as checkout.
+const inputClass =
+  "w-full rounded-full border border-[#e2e2e2] bg-[#fafafa] px-[15px] py-[13px] text-[14px] font-normal text-[#444] outline-none placeholder:text-[#b0b0b0] focus:border-[#008000] disabled:opacity-50";
+const labelClass = "mb-2 block text-[14px] font-medium text-[#111]";
+
+const RequiredMark = () => <span className="ml-0.5 text-[#008000]" aria-hidden="true">*</span>;
 
 const ProfileSettingsModal = ({ initialData, onClose, onSuccess }: ProfileSettingsModalProps) => {
   const [isClosing, setIsClosing] = useState(false);
   const [isOpening, setIsOpening] = useState(false);
   const { data: session } = useSession();
   const [isUpdating, setIsUpdating] = useState(false);
-  
+
   const [formData, setFormData] = useState({
     first_name: initialData.first_name || '',
     last_name: initialData.last_name || '',
     whatsapp_number: initialData.whatsapp_number || '',
     bio: initialData.bio || '',
-    state: (initialData as any).state || '',
-    lga: (initialData as any).lga || ''
+    state: initialData.state ? String(initialData.state) : '',
+    lga: initialData.lga ? String(initialData.lga) : '',
   });
 
   const [states, setStates] = useState<State[]>([]);
@@ -41,10 +56,12 @@ const ProfileSettingsModal = ({ initialData, onClose, onSuccess }: ProfileSettin
       }
     };
     loadLocations();
+    // Locations load once when the drawer opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleStateChange = async (stateId: string) => {
-    setFormData({ ...formData, state: stateId, lga: '' });
+    setFormData((current) => ({ ...current, state: stateId, lga: '' }));
     if (stateId) {
       const lgasData = await fetchLGAs(Number(stateId));
       setLgas(lgasData);
@@ -70,151 +87,181 @@ const ProfileSettingsModal = ({ initialData, onClose, onSuccess }: ProfileSettin
 
     setIsUpdating(true);
     try {
-      await updateProfile(formData, (session as any).access_token);
+      await updateProfile(
+        { ...formData, state: formData.state || null, lga: formData.lga || null },
+        (session as any).access_token,
+      );
       toast.success("Profile updated successfully");
       if (onSuccess) onSuccess();
       handleClose();
     } catch (error) {
-      toast.error("Failed to update profile");
+      toast.error(apiErrorMessage(error, "Failed to update profile"));
     } finally {
       setIsUpdating(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-end sm:items-stretch sm:justify-end overflow-hidden">
+    <div className="fixed inset-0 z-[120] flex items-end overflow-hidden sm:items-stretch sm:justify-end">
       {/* Backdrop */}
-      <div 
+      <div
         className={`absolute inset-0 bg-[#008000]/5 backdrop-blur-sm transition-opacity duration-300 ${isClosing ? 'opacity-0' : 'opacity-100'}`}
         onClick={handleClose}
       />
-      
+
       {/* Drawer */}
-      <div 
-        className={`relative w-full sm:w-[500px] bg-white h-[90vh] sm:h-full shadow-2xl transition-transform duration-300 ease-out flex flex-col
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="profile-settings-title"
+        className={`relative flex h-[100dvh] w-full flex-col bg-white pt-[env(safe-area-inset-top)] shadow-2xl transition-transform duration-300 ease-out sm:h-full sm:w-[400px] sm:pt-0
           ${(!isOpening || isClosing) ? 'translate-y-full sm:translate-x-full' : 'translate-y-0 sm:translate-x-0'}`}
       >
-        {/* Mobile Handle */}
-        <div className="sm:hidden w-full flex justify-center py-3 shrink-0">
-          <div className="w-12 h-1.5 bg-gray-300 rounded-full" />
+        {/* Mobile header */}
+        <div className="flex h-[60px] shrink-0 items-center gap-3 border-b border-[#e5e5e5] px-5 sm:hidden">
+          <button type="button" onClick={handleClose} aria-label="Close settings" className="text-black">
+            <ArrowLeft02Icon size={18} strokeWidth={1.8} />
+          </button>
+          <h3 id="profile-settings-title" className="text-[20px] font-semibold text-black">Profile Settings</h3>
         </div>
 
-        {/* Header */}
-        <div className="p-4 sm:p-6 flex items-center justify-between shrink-0 border-b border-gray-50">
-          <h3 className="text-xl font-bold text-gray-900 flex items-center gap-2">
-            <Settings01Icon size={24} />
-            Profile Settings
-          </h3>
-          <button 
+        {/* Desktop header */}
+        <div className="hidden shrink-0 items-center justify-between p-6 sm:flex">
+          <div className="flex items-center gap-3">
+            <Settings01Icon className="text-[#008000]" size={24} />
+            <h3 className="text-[20px] font-semibold text-black">Profile Settings</h3>
+          </div>
+          <button
+            type="button"
             onClick={handleClose}
-            className="p-2 hover:bg-gray-100 bg-gray-50 rounded-full text-gray-900 transition-colors"
+            aria-label="Close settings"
+            className="rounded-full p-2 text-black transition-colors hover:bg-zinc-100"
           >
-            <Cancel01Icon size={24} />
+            <Cancel01Icon size={22} />
           </button>
         </div>
 
-        {/* Content */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6">
-            <form onSubmit={handleUpdateProfile} className="space-y-6">
-              <div className="flex gap-4">
-                <div className="flex-1">
-                  <label className="block text-sm font-bold text-zinc-900 mb-2 uppercase tracking-wider">First Name</label>
+        <form onSubmit={handleUpdateProfile} className="flex min-h-0 flex-1 flex-col">
+          <div className="flex-1 overflow-y-auto px-5 pb-6 pt-5 sm:px-6 sm:pt-0">
+            <section className="border-b border-[#ededed] pb-6">
+              <h4 className="text-[18px] font-semibold text-[#111]">Your Name</h4>
+              <div className="mt-4 flex gap-3">
+                <div className="min-w-0 flex-1">
+                  <label htmlFor="settings-first-name" className="sr-only">First name</label>
                   <input
+                    id="settings-first-name"
                     type="text"
+                    autoComplete="given-name"
                     placeholder="First Name"
                     value={formData.first_name}
                     onChange={(e) => setFormData({ ...formData, first_name: e.target.value })}
-                    className="w-full px-4 py-3 sm:py-4 bg-zinc-50 border border-zinc-100 rounded-[18px] focus:outline-none focus:ring-4 focus:ring-primary-600/5 focus:bg-white focus:border-primary-600 transition-all font-medium text-sm sm:text-base"
+                    className={inputClass}
                   />
                 </div>
-                <div className="flex-1">
-                  <label className="block text-sm font-bold text-zinc-900 mb-2 uppercase tracking-wider">Last Name</label>
+                <div className="min-w-0 flex-1">
+                  <label htmlFor="settings-last-name" className="sr-only">Last name</label>
                   <input
+                    id="settings-last-name"
                     type="text"
+                    autoComplete="family-name"
                     placeholder="Last Name"
                     value={formData.last_name}
                     onChange={(e) => setFormData({ ...formData, last_name: e.target.value })}
-                    className="w-full px-4 py-3 sm:py-4 bg-zinc-50 border border-zinc-100 rounded-[18px] focus:outline-none focus:ring-4 focus:ring-primary-600/5 focus:bg-white focus:border-primary-600 transition-all font-medium text-sm sm:text-base"
+                    className={inputClass}
                   />
                 </div>
               </div>
+            </section>
 
-              <div>
-                <label className="block text-sm font-bold text-zinc-900 mb-2 uppercase tracking-wider">WhatsApp Number</label>
+            <section className="border-b border-[#ededed] py-6">
+              <h4 className="text-[18px] font-semibold text-[#111]">Store Details</h4>
+              <p className="mt-1 text-[13px] text-[#8a8a8a]">
+                Fields marked <span className="text-[#008000]">*</span> are needed before you can list a product.
+              </p>
+
+              <div className="mt-4">
+                <label htmlFor="settings-whatsapp" className={labelClass}>WhatsApp number<RequiredMark /></label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-zinc-400">
-                    <WhatsappIcon size={20} />
-                  </div>
+                  <WhatsappIcon size={18} className="pointer-events-none absolute left-[15px] top-1/2 -translate-y-1/2 text-[#9a9a9a]" />
                   <input
-                    type="text"
+                    id="settings-whatsapp"
+                    type="tel"
+                    autoComplete="tel"
                     placeholder="+234..."
                     value={formData.whatsapp_number}
                     onChange={(e) => setFormData({ ...formData, whatsapp_number: e.target.value })}
-                    className="w-full pl-12 pr-4 py-3 sm:py-4 bg-zinc-50 border border-zinc-100 rounded-[18px] focus:outline-none focus:ring-4 focus:ring-primary-600/5 focus:bg-white focus:border-primary-600 transition-all font-medium text-sm sm:text-base"
+                    className={`${inputClass} pl-[44px]`}
                   />
                 </div>
-                <p className="mt-2 text-xs text-zinc-400 font-medium">Include country code for the direct WhatsApp link to work.</p>
+                <p className="mt-2 px-[15px] text-[12px] text-[#9a9a9a]">Include the country code so buyers can reach you on WhatsApp.</p>
               </div>
 
-              <div className="flex gap-4">
-                <div className="flex-1">
-                  <label className="block text-sm font-bold text-zinc-900 mb-2 uppercase tracking-wider">State</label>
-                  <select
-                    value={formData.state}
-                    onChange={(e) => handleStateChange(e.target.value)}
-                    className="w-full px-4 py-3 sm:py-4 bg-zinc-50 border border-zinc-100 rounded-[18px] focus:outline-none focus:ring-4 focus:ring-primary-600/5 focus:bg-white focus:border-primary-600 transition-all font-medium text-sm sm:text-base appearance-none"
-                  >
-                    <option value="">Select State</option>
-                    {Array.isArray(states) && states.map(state => (
-                      <option key={state.id} value={state.id}>{state.name}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="flex-1">
-                  <label className="block text-sm font-bold text-zinc-900 mb-2 uppercase tracking-wider">LGA</label>
-                  <select
-                    value={formData.lga}
-                    onChange={(e) => setFormData({ ...formData, lga: e.target.value })}
-                    disabled={!formData.state}
-                    className="w-full px-4 py-3 sm:py-4 bg-zinc-50 border border-zinc-100 rounded-[18px] focus:outline-none focus:ring-4 focus:ring-primary-600/5 focus:bg-white focus:border-primary-600 transition-all font-medium text-sm sm:text-base appearance-none disabled:opacity-50"
-                  >
-                    <option value="">Select LGA</option>
-                    {Array.isArray(lgas) && lgas.map(lga => (
-                      <option key={lga.id} value={lga.id}>{lga.name}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-bold text-zinc-900 mb-2 uppercase tracking-wider">Public Bio</label>
+              <div className="mt-4">
+                <label htmlFor="settings-bio" className={labelClass}>Public bio<RequiredMark /></label>
                 <textarea
-                  rows={6}
+                  id="settings-bio"
+                  rows={4}
                   placeholder="Tell the community about yourself..."
                   value={formData.bio}
                   onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
-                  className="w-full px-4 sm:px-5 py-3 sm:py-4 bg-zinc-50 border border-zinc-100 rounded-[18px] focus:outline-none focus:ring-4 focus:ring-primary-600/5 focus:bg-white focus:border-primary-600 transition-all font-medium resize-none text-sm sm:text-base"
+                  className="min-h-[112px] w-full resize-none rounded-[28px] border border-[#e2e2e2] bg-[#fafafa] px-[15px] py-[14px] text-[14px] font-normal leading-6 text-[#444] outline-none placeholder:text-[#b0b0b0] focus:border-[#008000]"
                 />
               </div>
+            </section>
 
-              <div className="pt-2">
-                <button
-                  type="submit"
-                  disabled={isUpdating}
-                  className="w-full py-4 bg-[#008000] text-white rounded-[18px] font-black text-lg hover:bg-zinc-800 transition-all shadow-xl shadow-primary-900/10 disabled:opacity-50 flex items-center justify-center gap-2"
-                >
-                  {isUpdating ? (
-                    <div className="w-6 h-6 border-4 border-white/20 border-t-white rounded-full animate-spin" />
-                  ) : (
-                    <>
-                      <CheckmarkCircle01Icon size={22} />
-                      Save Changes
-                    </>
-                  )}
-                </button>
+            <section className="pt-6">
+              <h4 className="text-[18px] font-semibold text-[#111]">Location</h4>
+              <p className="mt-1 text-[13px] text-[#8a8a8a]">Buyers can filter products by state and LGA.</p>
+              <div className="mt-4 flex gap-3">
+                <div className="min-w-0 flex-1">
+                  <label htmlFor="settings-state" className={labelClass}>State<RequiredMark /></label>
+                  <div className="relative">
+                    <select
+                      id="settings-state"
+                      value={formData.state}
+                      onChange={(e) => handleStateChange(e.target.value)}
+                      className={`${inputClass} appearance-none pr-10`}
+                    >
+                      <option value="">Select State</option>
+                      {Array.isArray(states) && states.map((state) => (
+                        <option key={state.id} value={state.id}>{state.name}</option>
+                      ))}
+                    </select>
+                    <ArrowDown01Icon size={16} className="pointer-events-none absolute right-[15px] top-1/2 -translate-y-1/2 text-[#777]" />
+                  </div>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <label htmlFor="settings-lga" className={labelClass}>LGA<RequiredMark /></label>
+                  <div className="relative">
+                    <select
+                      id="settings-lga"
+                      value={formData.lga}
+                      onChange={(e) => setFormData({ ...formData, lga: e.target.value })}
+                      disabled={!formData.state}
+                      className={`${inputClass} appearance-none pr-10`}
+                    >
+                      <option value="">Select LGA</option>
+                      {Array.isArray(lgas) && lgas.map((lga) => (
+                        <option key={lga.id} value={lga.id}>{lga.name}</option>
+                      ))}
+                    </select>
+                    <ArrowDown01Icon size={16} className="pointer-events-none absolute right-[15px] top-1/2 -translate-y-1/2 text-[#777]" />
+                  </div>
+                </div>
               </div>
-            </form>
-        </div>
+            </section>
+          </div>
+
+          <div className="shrink-0 border-t border-[#ededed] px-5 pb-[calc(16px+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pb-6">
+            <button
+              type="submit"
+              disabled={isUpdating}
+              className="flex h-[52px] w-full items-center justify-center rounded-full border border-black bg-[#008000] px-4 text-[14px] font-semibold text-white shadow-[0_3px_0_#000] transition-transform active:translate-y-0.5 disabled:opacity-50"
+            >
+              {isUpdating ? "Saving..." : "Save Changes"}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );

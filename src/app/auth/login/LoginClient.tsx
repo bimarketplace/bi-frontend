@@ -7,6 +7,8 @@ import PasswordInput from '@/components/auth/PasswordInput';
 import Link from 'next/link';
 import { signIn } from 'next-auth/react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { safeCallbackPath } from '@/lib/callbackUrl';
+import { takeAccountType } from '@/lib/accountType';
 import { Suspense, useState, useEffect } from 'react';
 import { toast } from 'react-hot-toast';
 import { PENDING_VERIFICATION_EMAIL_KEY } from '@/lib/auth';
@@ -55,7 +57,9 @@ function LoginContent() {
                 setError(result.error);
                 toast.error(result.error);
             } else if (result?.ok) {
-                router.push('/');
+                const callbackUrl = searchParams.get('callbackUrl');
+                const isNewVendor = takeAccountType() === 'business';
+                router.push(callbackUrl ? safeCallbackPath(callbackUrl) : isNewVendor ? '/profile' : '/');
                 router.refresh();
             }
         } catch {

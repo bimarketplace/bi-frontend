@@ -32,7 +32,6 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
     const [loadError, setLoadError] = useState("");
     const [connectionError, setConnectionError] = useState("");
     const [isWsOpen, setIsWsOpen] = useState(false);
-    const [isAttachmentMenuOpen, setIsAttachmentMenuOpen] = useState(false);
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const wsRef = useRef<WebSocket | null>(null);
 
@@ -82,49 +81,93 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
             setIsLoading(false);
         });
 
-        const wsUrl = getWebSocketUrl(conversationId, accessToken);
-        const socket = new WebSocket(wsUrl);
+        let retryCount = 0;
+        let retryTimer: ReturnType<typeof setTimeout> | null = null;
+        let hasConnected = false;
 
-        socket.onopen = () => {
-            if (!isActive) return;
-            console.log(`WebSocket connected for chat ${conversationId}`);
-            setConnectionError("");
-            setIsWsOpen(true);
+        // Messages sent while the socket was down are fetched again on reconnect.
+        const catchUpMessages = () => {
+            fetchMessages(conversationId, accessToken).then((msgsData) => {
+                if (!isActive) return;
+                setMessages(prev => {
+                    const known = new Set(prev.map(m => m.id));
+                    const missing = msgsData.filter(m => !known.has(m.id));
+                    if (missing.length === 0) return prev;
+                    return [...prev, ...missing].sort(
+                        (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
+                    );
+                });
+            }).catch(err => console.error("Failed to refresh chat messages", err));
         };
-        socket.onmessage = (event) => {
+
+        const connect = () => {
             if (!isActive) return;
-            try {
-                const data = JSON.parse(event.data);
-                if (data.type === "message") {
-                    setMessages(prev => {
-                        if (prev.some(m => m.id === data.id)) return prev;
-                        return [...prev, data as Message];
-                    });
-                    scrollToBottom();
+            const socket = new WebSocket(getWebSocketUrl(conversationId, accessToken));
+            wsRef.current = socket;
+
+            socket.onopen = () => {
+                if (!isActive) return;
+                if (hasConnected) catchUpMessages();
+                hasConnected = true;
+                retryCount = 0;
+                setConnectionError("");
+                setIsWsOpen(true);
+            };
+            socket.onmessage = (event) => {
+                if (!isActive) return;
+                try {
+                    const data = JSON.parse(event.data);
+                    if (data.type === "message") {
+                        setMessages(prev => {
+                            if (prev.some(m => m.id === data.id)) return prev;
+                            return [...prev, data as Message];
+                        });
+                        scrollToBottom();
+                    }
+                } catch (err) {
+                    console.error("Failed to parse WS message", err);
                 }
-            } catch (err) {
-                console.error("Failed to parse WS message", err);
-            }
-        };
-        socket.onclose = () => {
-            if (!isActive) return;
-            console.log(`WebSocket disconnected for chat ${conversationId}`);
-            setIsWsOpen(false);
-            setConnectionError("Live messaging disconnected. Refresh the page to reconnect.");
-        };
-        socket.onerror = (error) => {
-            if (!isActive) return;
-            console.error("Chat WebSocket connection failed", error);
-            setIsWsOpen(false);
-            setConnectionError("Live messaging is unavailable. You can still view loaded messages.");
+            };
+            socket.onclose = (event) => {
+                if (!isActive || wsRef.current !== socket) return;
+                setIsWsOpen(false);
+                // 4000+ codes are refusals from the server (for example, no access); retrying will not help.
+                if (event.code >= 4000) {
+                    setConnectionError("Live messaging is unavailable for this conversation.");
+                    return;
+                }
+                setConnectionError("Reconnecting...");
+                const delay = Math.min(1000 * 2 ** retryCount, 15000);
+                retryCount += 1;
+                retryTimer = setTimeout(connect, delay);
+            };
+            socket.onerror = (error) => {
+                console.error("Chat WebSocket connection failed", error);
+            };
         };
 
-        wsRef.current = socket;
+        // Phones drop sockets in the background; reconnect as soon as the chat is visible again.
+        const reconnectNow = () => {
+            if (!isActive || document.visibilityState !== "visible") return;
+            const socket = wsRef.current;
+            if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) return;
+            if (retryTimer) clearTimeout(retryTimer);
+            retryCount = 0;
+            connect();
+        };
+
+        connect();
+        document.addEventListener("visibilitychange", reconnectNow);
+        window.addEventListener("online", reconnectNow);
 
         return () => {
             isActive = false;
-            socket.close();
-            if (wsRef.current === socket) wsRef.current = null;
+            if (retryTimer) clearTimeout(retryTimer);
+            document.removeEventListener("visibilitychange", reconnectNow);
+            window.removeEventListener("online", reconnectNow);
+            const socket = wsRef.current;
+            wsRef.current = null;
+            socket?.close();
         };
     }, [accessToken, conversationId, sessionStatus]);
 
@@ -282,16 +325,6 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
                 </div>
 
                 <div className="relative shrink-0 border-t border-zinc-200 bg-white px-3 pb-[calc(env(safe-area-inset-bottom)_+_12px)] pt-2">
-                    {isAttachmentMenuOpen && (
-                        <div className="absolute bottom-[68px] left-4 w-[220px] overflow-hidden rounded-[22px] border border-zinc-200 bg-white shadow-xl">
-                            <button type="button" className="flex w-full items-center px-4 py-3 text-left text-[16px] font-medium text-zinc-800 hover:bg-zinc-50">
-                                Take Photo
-                            </button>
-                            <button type="button" className="flex w-full items-center px-4 py-3 text-left text-[16px] font-medium text-zinc-800 hover:bg-zinc-50">
-                                Attach Photo
-                            </button>
-                        </div>
-                    )}
 
                     {messages.length === 0 && (
                         <div className="no-scrollbar mb-3 flex gap-2 overflow-x-auto">
@@ -319,15 +352,6 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
                     )}
 
                     <form onSubmit={handleSendMessage} className="flex items-center gap-3">
-                        <button
-                            type="button"
-                            onClick={() => setIsAttachmentMenuOpen((prev) => !prev)}
-                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#f5f5f5] text-[24px] leading-none text-zinc-700 transition-colors hover:bg-zinc-200"
-                            aria-label="Toggle attachments"
-                        >
-                            +
-                        </button>
-
                         <div className="flex h-9 min-w-0 flex-1 items-center rounded-full border border-zinc-200 bg-white px-3">
                             <input
                                 value={newMessage}

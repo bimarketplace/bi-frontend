@@ -26,6 +26,12 @@ export const metadata: Metadata = {
   },
 };
 
-export default function Page() {
-  return <SignupClient />;
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ account?: string | string[] }>;
+}) {
+  const { account } = await searchParams;
+  const accountType = account === "business" || account === "personal" ? account : null;
+  return <SignupClient accountType={accountType} />;
 }

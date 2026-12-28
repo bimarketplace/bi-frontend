@@ -1,4 +1,5 @@
 "use client";
+import { apiErrorMessage } from "@/lib/apiError";
 
 import { useSession } from "next-auth/react";
 import { useState, useEffect, use } from "react";
@@ -104,7 +105,7 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
             router.refresh();
         } catch (error: any) {
             console.error("Update error:", error);
-            const msg = error.response?.data?.detail || "Failed to update product";
+            const msg = apiErrorMessage(error, "Failed to update product");
             toast.error(msg);
         } finally {
             setIsLoading(false);

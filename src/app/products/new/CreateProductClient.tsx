@@ -1,4 +1,5 @@
 "use client";
+import { apiErrorMessage } from "@/lib/apiError";
 
 import { useSession } from "next-auth/react";
 import { useState, useEffect } from "react";
@@ -97,7 +98,7 @@ export default function CreateProductPage() {
             router.refresh();
         } catch (error: any) {
             console.error("Creation error:", error);
-            const msg = error.response?.data?.detail || "Failed to create product";
+            const msg = apiErrorMessage(error, "Failed to create product");
             toast.error(msg);
         } finally {
             setIsLoading(false);

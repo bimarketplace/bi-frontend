@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { saveAccountType, type AccountType } from "@/lib/accountType";
 
-type AccountType = "personal" | "business";
 
 const accountTypes: { id: AccountType; title: string; description: string }[] = [
   {
@@ -102,13 +102,16 @@ export default function AccountTypePage() {
         <footer className="mt-auto px-[18px] pb-[12px] pt-6 text-center">
           <button
             type="button"
-            onClick={() => router.push("/auth/login")}
+            onClick={() => {
+              saveAccountType(accountType);
+              router.push(`/auth/signup?account=${accountType}`);
+            }}
             className="auth-primary-button"
           >
             Continue
           </button>
           <p className="mt-4 text-sm leading-5 text-zinc-500">
-            Already have a personal account?{" "}
+            Already have an account?{" "}
             <Link
               href="/auth/login"
               className="font-medium text-[#008000]"

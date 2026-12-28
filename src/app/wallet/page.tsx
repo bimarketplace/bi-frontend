@@ -11,6 +11,9 @@ import {
   Wallet as WalletData,
 } from "@/lib/escrow";
 import { formatMoneyInput, sanitizeMoneyValue } from "@/lib/money";
+import { RESUME_CHECKOUT_KEY } from "@/lib/checkoutResume";
+import { useCart } from "@/context/CartContext";
+import WithdrawDialog from "@/components/wallet/WithdrawDialog";
 
 const TOP_UP_KEY = "biMarketplace.walletTopUpIdempotencyKey";
 
@@ -184,8 +187,10 @@ export default function WalletPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isAddMoneyOpen, setIsAddMoneyOpen] = useState(false);
+  const [isWithdrawOpen, setIsWithdrawOpen] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const { openCart, itemCount } = useCart();
 
   const refreshWallet = async () => {
     if (!accessToken) return;
@@ -206,7 +211,13 @@ export default function WalletPage() {
             const topup = await getWalletTopUp(accessToken, topupId);
             if (!active) return;
             if (topup.status === "paid") {
-              setNotice("Top-up confirmed and added to your wallet.");
+              if (localStorage.getItem(RESUME_CHECKOUT_KEY)) {
+                localStorage.removeItem(RESUME_CHECKOUT_KEY);
+                setNotice("Top-up confirmed. Taking you back to checkout.");
+                openCart({ checkout: true });
+              } else {
+                setNotice("Top-up confirmed and added to your wallet.");
+              }
               break;
             }
             if (topup.status === "failed") {
@@ -234,7 +245,15 @@ export default function WalletPage() {
     return () => {
       active = false;
     };
+    // openCart is a fresh function each render; the wallet only reloads when the session changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accessToken, sessionStatus]);
+
+  const openWithdraw = () => {
+    setError("");
+    setNotice("");
+    setIsWithdrawOpen(true);
+  };
 
   const submitTopUp = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -460,7 +479,7 @@ export default function WalletPage() {
         </button>
         <button
           type="button"
-          onClick={() => setNotice("Wallet withdrawals are not available yet.")}
+          onClick={openWithdraw}
           className="inline-flex min-h-[52px] flex-1 items-center justify-center rounded-full border border-black bg-white px-4 text-sm font-semibold text-black shadow-[0_3px_0_#000] transition-transform active:translate-y-0.5"
         >
           Withdraw
@@ -469,6 +488,15 @@ export default function WalletPage() {
 
       {error && !isAddMoneyOpen && <p role="alert" className="mx-5 mt-3 text-xs text-red-700">{error}</p>}
       {notice && <p role="status" className="mx-5 mt-3 text-xs text-zinc-600">{notice}</p>}
+      {itemCount > 0 && (
+        <button
+          type="button"
+          onClick={() => openCart({ checkout: true })}
+          className="mx-5 mt-3 text-xs font-semibold text-[#008000] underline"
+        >
+          Continue checkout ({itemCount} {itemCount === 1 ? "item" : "items"} in cart)
+        </button>
+      )}
 
       <div className="mx-5 mt-6 border-t border-[#f0f0f0]" />
       <section className="px-5 pt-5">
@@ -607,6 +635,31 @@ export default function WalletPage() {
         </form>
         {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
         {notice && <p role="status" className="mt-3 text-sm text-emerald-700">{notice}</p>}
+        {itemCount > 0 && (
+          <button
+            type="button"
+            onClick={() => openCart({ checkout: true })}
+            className="mt-3 text-sm font-semibold text-[#008000] underline"
+          >
+            Continue checkout ({itemCount} {itemCount === 1 ? "item" : "items"} in cart)
+          </button>
+        )}
+      </section>
+
+      <section className="mt-6 rounded-2xl border border-zinc-100 bg-white p-5 shadow-sm sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-bold text-zinc-950">Withdraw funds</h2>
+            <p className="mt-1 text-sm text-zinc-600">Send your available balance to your bank account.</p>
+          </div>
+          <button
+            type="button"
+            onClick={openWithdraw}
+            className="rounded-full border border-black bg-white px-6 py-3 text-sm font-semibold text-black shadow-[0_3px_0_#000] transition-transform active:translate-y-0.5"
+          >
+            Withdraw
+          </button>
+        </div>
       </section>
 
       <section className="mt-6 rounded-2xl border border-zinc-100 bg-white p-5 shadow-sm sm:p-6">
@@ -639,6 +692,13 @@ export default function WalletPage() {
         )}
       </section>
     </main>
+    {isWithdrawOpen && accessToken && (
+      <WithdrawDialog
+        accessToken={accessToken}
+        onClose={() => setIsWithdrawOpen(false)}
+        onWithdrawn={() => void refreshWallet()}
+      />
+    )}
     {selectedTransaction && (
       <div className="fixed inset-0 z-[130] hidden items-center justify-center bg-black/40 p-6 md:flex">
         <section

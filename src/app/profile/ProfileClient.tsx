@@ -17,7 +17,6 @@ import {
   Logout01Icon,
   Wallet01Icon,
   Note01Icon,
-  FavouriteIcon,
   Store01Icon,
   HeadphonesIcon,
   ArrowRight01Icon
@@ -73,7 +72,9 @@ export default function ProfilePage() {
     whatsapp_number: '',
     bio: '',
     first_name: '',
-    last_name: ''
+    last_name: '',
+    state: null as number | null,
+    lga: null as number | null,
   });
 
   const [search, setSearch] = useState("");
@@ -92,8 +93,15 @@ export default function ProfilePage() {
         fetchUserProfile((session as any).access_token),
         fetchCategories()
       ]);
-      
-      const allProducts = productsData.results;
+
+      // Load every page of the seller's listings, not just the first.
+      const allProducts = [...productsData.results];
+      let nextPage = productsData.next;
+      for (let page = 0; nextPage && page < 20; page += 1) {
+        const more = await fetchProductsPage(nextPage);
+        allProducts.push(...more.results);
+        nextPage = more.next;
+      }
 
       const myProducts = allProducts.filter((p: any) =>
         p.seller?.username === (session.user as any).username ||
@@ -111,7 +119,9 @@ export default function ProfilePage() {
         whatsapp_number: profile.whatsapp_number || '',
         bio: profile.bio || '',
         first_name: profile.first_name || '',
-        last_name: profile.last_name || ''
+        last_name: profile.last_name || '',
+        state: profile.state ?? null,
+        lga: profile.lga ?? null,
       });
     } catch (error) {
       console.error("Failed to fetch profile data:", error);
@@ -124,6 +134,33 @@ export default function ProfilePage() {
   useEffect(() => {
     if (session) refreshData();
   }, [session]);
+
+  // The backend refuses a listing until WhatsApp, bio, state and LGA are all set.
+  const openCreateProduct = async () => {
+    let profile: any = profileData;
+    const isComplete = (p: any) => Boolean(p.whatsapp_number && p.bio && p.state && p.lga);
+    // The profile may have just been saved; check the server before sending the seller back to Settings.
+    if (!isComplete(profile) && session?.access_token) {
+      try {
+        const fresh = await fetchUserProfile((session as any).access_token);
+        profile = {
+          whatsapp_number: fresh.whatsapp_number || '',
+          bio: fresh.bio || '',
+          state: fresh.state ?? null,
+          lga: fresh.lga ?? null,
+        };
+        setProfileData((current) => ({ ...current, ...profile }));
+      } catch (error) {
+        console.error("Could not refresh profile before listing:", error);
+      }
+    }
+    if (!isComplete(profile)) {
+      toast.error("Add your WhatsApp number, a short bio, your state and LGA before listing a product.");
+      setIsModalOpen(true);
+      return;
+    }
+    setIsCreateModalOpen(true);
+  };
 
   const handleDelete = async (id: number) => {
     if (!window.confirm("Are you sure you want to delete this product?")) return;
@@ -226,18 +263,20 @@ export default function ProfilePage() {
           <Note01Icon size={23} strokeWidth={1.7} />
           <span>My Orders</span>
         </Link>
-        <button
-          type="button"
-          onClick={() => toast("Saved items are not available yet.")}
-          className={`${menuRowClass} w-[calc(100%-4rem)] text-left`}
-        >
-          <FavouriteIcon size={23} strokeWidth={1.7} />
-          <span>Saved Items</span>
-        </button>
-        <Link href="/products/new" className={menuRowClass}>
+        <button type="button" onClick={openCreateProduct} className={`${menuRowClass} w-[calc(100%-4rem)] text-left`}>
           <Store01Icon size={23} strokeWidth={1.7} />
-          <span>Become a Vendor</span>
-        </Link>
+          <span>{products.length > 0 ? "Add a Product" : "Become a Vendor"}</span>
+        </button>
+        {!isVerified && products.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setIsVerificationModalOpen(true)}
+            className={`${menuRowClass} w-[calc(100%-4rem)] text-left`}
+          >
+            <CheckmarkBadge01Icon size={23} strokeWidth={1.7} />
+            <span>Get Verified</span>
+          </button>
+        )}
         <button type="button" onClick={() => setIsModalOpen(true)} className={`${menuRowClass} w-[calc(100%-4rem)] text-left`}>
           <Settings01Icon size={23} strokeWidth={1.7} />
           <span>Settings</span>
@@ -255,6 +294,62 @@ export default function ProfilePage() {
           <span>Log Out</span>
         </button>
       </nav>
+
+      {(loading || products.length > 0) && (
+        <section aria-labelledby="mobile-listings-title" className="px-8 pt-8">
+          <div className="flex items-center justify-between">
+            <h2 id="mobile-listings-title" className="text-[16px] font-semibold text-black">
+              My Listings{!loading && ` (${products.length})`}
+            </h2>
+            <button
+              type="button"
+              onClick={openCreateProduct}
+              className="flex items-center gap-1 text-[14px] font-medium text-[#008000]"
+            >
+              <PlusSignIcon size={16} />
+              Add
+            </button>
+          </div>
+          {loading ? (
+            <p className="py-8 text-center text-[13px] text-[#b8b8b8]">Loading your listings...</p>
+          ) : (
+            <ul className="mt-2 divide-y divide-[#eeeeee]">
+              {products.map((product) => (
+                <li key={product.id} className="flex items-center gap-3 py-4">
+                  <Link href={`/products/${product.id}`} className="relative h-14 w-14 shrink-0 overflow-hidden rounded-md bg-[#f5f5f5]">
+                    <Image
+                      src={product.image_url || "/assets/images/placeholder.png"}
+                      alt={product.name}
+                      fill
+                      className="object-cover"
+                      unoptimized
+                    />
+                  </Link>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[14px] font-medium text-[#111]">{product.name}</p>
+                    <p className="mt-1 text-[13px] text-[#777]">₦{parseFloat(product.price).toLocaleString()}</p>
+                  </div>
+                  <Link
+                    href={`/products/edit/${product.id}`}
+                    aria-label={`Edit ${product.name}`}
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gray-100 bg-gray-50 text-gray-900"
+                  >
+                    <PencilEdit01Icon size={16} />
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(product.id)}
+                    aria-label={`Delete ${product.name}`}
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gray-100 bg-gray-50 text-gray-400 hover:bg-red-50 hover:text-red-500"
+                  >
+                    <Delete02Icon size={16} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
     </section>
 
     <div className="hidden w-full bg-white pt-25 pb-20 min-h-screen md:block">
@@ -320,7 +415,7 @@ export default function ProfilePage() {
                     Sign Out
                 </button>
                 <button
-                    onClick={() => setIsCreateModalOpen(true)}
+                    onClick={openCreateProduct}
                     className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-[#008000] text-white px-5 py-2.5 rounded-xl text-[14px] font-bold hover:bg-zinc-800 transition-all shadow-sm cursor-pointer"
                 >
                     <PlusSignIcon size={18} />
@@ -421,7 +516,7 @@ export default function ProfilePage() {
               ))}
             </div>
           ) : filteredProducts.length === 0 ? (
-            <EmptyState onAdd={() => setIsCreateModalOpen(true)} />
+            <EmptyState onAdd={openCreateProduct} />
           ) : (
             <div className="grid gap-6 justify-items-center transition-all duration-300 grid-cols-2 lg:grid-cols-4 w-full">
                 {filteredProducts.map((product) => (
@@ -511,7 +606,7 @@ export default function ProfilePage() {
                 Close
               </button>
               <a
-                href="https://wa.me/YOUR_ADMIN_NUMBER" 
+                href={`https://wa.me/2349124848282?text=${encodeURIComponent(`Hello BIMARKETPLACE, I would like to verify my vendor account (${storeName}).`)}`}
                 target="_blank"
                 rel="noreferrer"
                 className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg transition text-center cursor-pointer"

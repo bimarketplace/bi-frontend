@@ -96,8 +96,11 @@ interface CartContextType {
   replaceItems: (items: CartItem[]) => void;
   removeFromCart: (productId: number) => void;
   clearCart: () => void;
-  openCart: () => void;
+  /** Opens the cart. With `checkout: true` it moves straight to the delivery and payment step. */
+  openCart: (options?: { checkout?: boolean }) => void;
   closeCart: () => void;
+  /** True when the cart was opened to go straight to checkout. */
+  isCheckoutRequested: boolean;
   itemCount: number;
 }
 
@@ -105,6 +108,7 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export const CartProvider = ({ children }: { children: React.ReactNode }) => {
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const [isCheckoutRequested, setIsCheckoutRequested] = useState(false);
   const snapshot = useSyncExternalStore(
     subscribeToCart,
     getCartSnapshot,
@@ -195,8 +199,15 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
         replaceItems: saveCart,
         removeFromCart,
         clearCart,
-        openCart: () => setIsCartOpen(true),
-        closeCart: () => setIsCartOpen(false),
+        openCart: (options) => {
+          setIsCheckoutRequested(options?.checkout === true);
+          setIsCartOpen(true);
+        },
+        closeCart: () => {
+          setIsCheckoutRequested(false);
+          setIsCartOpen(false);
+        },
+        isCheckoutRequested,
         itemCount,
       }}
     >
