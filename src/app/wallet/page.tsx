@@ -11,7 +11,7 @@ import {
   Wallet as WalletData,
 } from "@/lib/escrow";
 import { formatMoneyInput, sanitizeMoneyValue } from "@/lib/money";
-import { RESUME_CHECKOUT_KEY } from "@/lib/checkoutResume";
+import { RESUME_CHECKOUT_KEY, TOP_UP_FAILED_MESSAGE, TOP_UP_PENDING_MESSAGE } from "@/lib/checkoutResume";
 import { useCart } from "@/context/CartContext";
 import WithdrawDialog from "@/components/wallet/WithdrawDialog";
 
@@ -289,7 +289,7 @@ export default function WalletPage() {
       }
 
       let topup = await createWalletTopUp(accessToken, idempotencyKey, amountKobo);
-      for (let attempt = 0; !topup.authorization_url && topup.status !== "paid" && attempt < 10; attempt += 1) {
+      for (let attempt = 0; !topup.authorization_url && topup.status !== "paid" && topup.status !== "failed" && attempt < 10; attempt += 1) {
         await new Promise((resolve) => setTimeout(resolve, 1500));
         topup = await getWalletTopUp(accessToken, topup.id);
       }
@@ -301,7 +301,9 @@ export default function WalletPage() {
         localStorage.removeItem(TOP_UP_KEY);
         window.location.assign(topup.authorization_url);
       } else {
-        throw new Error("Payment setup is still pending. No funds have been added yet. Please try again shortly.");
+        // Start fresh next time instead of returning this stuck or failed top-up again.
+        localStorage.removeItem(TOP_UP_KEY);
+        throw new Error(topup.status === "failed" ? TOP_UP_FAILED_MESSAGE : TOP_UP_PENDING_MESSAGE);
       }
     } catch (submitError) {
       console.error("Failed to start wallet top-up:", submitError);

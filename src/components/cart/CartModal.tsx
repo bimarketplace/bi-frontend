@@ -26,6 +26,8 @@ import {
 import {
   DELIVERY_DRAFT_KEY,
   RESUME_CHECKOUT_KEY,
+  TOP_UP_FAILED_MESSAGE,
+  TOP_UP_PENDING_MESSAGE,
 } from "@/lib/checkoutResume";
 
 const CHECKOUT_IDEMPOTENCY_KEY = "biMarketplace.escrowCheckoutIdempotencyKey";
@@ -313,7 +315,7 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
         crypto.randomUUID(),
         shortfallKobo,
       );
-      for (let attempt = 0; !topup.authorization_url && topup.status !== "paid" && attempt < 10; attempt += 1) {
+      for (let attempt = 0; !topup.authorization_url && topup.status !== "paid" && topup.status !== "failed" && attempt < 10; attempt += 1) {
         await new Promise((resolve) => setTimeout(resolve, 1500));
         topup = await getWalletTopUp(session.access_token, topup.id);
       }
@@ -325,7 +327,7 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
         return;
       }
       if (!topup.authorization_url) {
-        throw new Error("Payment setup is still pending. No funds have been added yet. Please try again shortly.");
+        throw new Error(topup.status === "failed" ? TOP_UP_FAILED_MESSAGE : TOP_UP_PENDING_MESSAGE);
       }
       localStorage.setItem(RESUME_CHECKOUT_KEY, "1");
       toast.loading("Opening Paystack...", { id: toastId });
