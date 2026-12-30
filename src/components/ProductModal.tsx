@@ -25,6 +25,8 @@ const ProductModal = ({ product, onClose }: ProductModalProps) => {
   const { addToCart, isReady, openCart } = useCart();
   const [isStartingChat, setIsStartingChat] = useState(false);
   const [quantity, setQuantity] = useState(1);
+  const stock = typeof product.stock_quantity === "number" ? product.stock_quantity : null;
+  const isSoldOut = stock === 0;
 
   useEffect(() => {
     const timer = setTimeout(() => setIsOpening(true), 10);
@@ -211,6 +213,13 @@ const ProductModal = ({ product, onClose }: ProductModalProps) => {
                   </p>
                 )}
 
+                {isSoldOut ? (
+                  <p className="mt-2 text-sm font-semibold text-red-600">Out of stock</p>
+                ) : stock !== null && stock <= 5 ? (
+                  <p className="mt-2 text-sm font-semibold text-[#008000]">Only {stock} left</p>
+                ) : null}
+
+                {!isSoldOut && (
                 <div className="mt-5 flex items-center justify-between border-y border-zinc-200 py-4">
                   <span className="text-sm font-medium text-zinc-900">Quantity</span>
                   <div className="flex items-center gap-3 rounded-full border border-zinc-300 px-2 py-1">
@@ -228,12 +237,14 @@ const ProductModal = ({ product, onClose }: ProductModalProps) => {
                       type="button"
                       aria-label="Increase quantity"
                       onClick={() => setQuantity((prev) => prev + 1)}
-                      className="flex h-7 w-7 items-center justify-center text-zinc-500"
+                      disabled={stock !== null && quantity >= stock}
+                      className="flex h-7 w-7 items-center justify-center text-zinc-500 disabled:opacity-40"
                     >
                       <PlusSignIcon size={16} />
                     </button>
                   </div>
                 </div>
+                )}
 
                 <section className="border-b border-zinc-200 py-5">
                   <h2 className="text-sm font-semibold text-zinc-950">Description</h2>
@@ -250,15 +261,15 @@ const ProductModal = ({ product, onClose }: ProductModalProps) => {
             <button
               type="button"
               onClick={() => handleAddToCart(true)}
-              disabled={!isReady}
+              disabled={!isReady || isSoldOut}
               className="min-h-[52px] w-full rounded-full border border-black bg-[#008000] text-sm font-semibold text-white shadow-[0_3px_0_#000] transition-transform active:translate-y-0.5 disabled:opacity-50"
             >
-              Buy Now with escrow
+              {isSoldOut ? "Out of stock" : "Buy Now with escrow"}
             </button>
             <button
               type="button"
               onClick={() => handleAddToCart(false)}
-              disabled={!isReady}
+              disabled={!isReady || isSoldOut}
               className="min-h-[52px] w-full rounded-full border border-black bg-white text-sm font-semibold text-zinc-950 shadow-[0_3px_0_#000] transition-transform active:translate-y-0.5 disabled:opacity-50"
             >
               Add to Cart

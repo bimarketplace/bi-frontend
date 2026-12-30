@@ -5,7 +5,7 @@ import { Product } from "@/lib/products";
 
 type CartSeller = Pick<Product["seller"], "username" | "avatar" | "avatar_url">;
 
-export type CartProduct = Pick<Product, "id" | "name" | "price" | "image_url"> & {
+export type CartProduct = Pick<Product, "id" | "name" | "price" | "image_url" | "stock_quantity"> & {
   seller?: CartSeller;
 };
 
@@ -24,6 +24,7 @@ interface StoredCartItem {
     price: string | number;
     image_url?: string | null;
     seller?: CartSeller;
+    stock_quantity?: number | null;
   };
   quantity: number;
 }
@@ -129,6 +130,8 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
           price: String(product.price),
           image_url: product.image_url ?? undefined,
           seller: product.seller,
+          stock_quantity:
+            typeof product.stock_quantity === "number" ? product.stock_quantity : null,
         },
         quantity,
       }));
@@ -143,6 +146,15 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
       throw new Error("Cart is still loading. Please try again.");
     }
     const existing = items.find((item) => item.product.id === product.id);
+    const stock = typeof product.stock_quantity === "number" ? product.stock_quantity : null;
+    const wanted = (existing?.quantity ?? 0) + quantity;
+    if (stock !== null && wanted > stock) {
+      throw new Error(
+        stock === 0
+          ? `${product.name} is out of stock.`
+          : `Only ${stock} of ${product.name} left${existing ? `, and you already have ${existing.quantity} in your cart` : ""}.`,
+      );
+    }
     const cartProduct = {
       id: product.id,
       name: product.name,
@@ -155,6 +167,7 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
             avatar_url: product.seller.avatar_url,
           }
         : undefined,
+      stock_quantity: stock,
     };
     const nextItems = existing
       ? items.map((item) =>
@@ -174,7 +187,12 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
     if (!Number.isInteger(quantity) || quantity < 1) {
       throw new Error("Cart item quantity must be a positive integer.");
     }
-    if (!items.some((item) => item.product.id === productId)) return;
+    const current = items.find((item) => item.product.id === productId);
+    if (!current) return;
+    const stock = current.product.stock_quantity;
+    if (typeof stock === "number" && quantity > stock) {
+      throw new Error(`Only ${stock} of ${current.product.name} left.`);
+    }
     saveCart(
       items.map((item) =>
         item.product.id === productId ? { ...item, quantity } : item,

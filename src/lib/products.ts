@@ -32,6 +32,8 @@ export interface Product {
     share_count?: number;
     comments?: any[];
     whatsapp_link?: string;
+    /** Units left to sell. null or missing means the seller doesn't track stock. */
+    stock_quantity?: number | null;
 }
 
 export interface PaginatedProductsResponse {
@@ -48,6 +50,8 @@ export interface ProductCreateData {
     product_type?: string;
     image?: File | null;
     category?: string | number | null;
+    /** Digits only, or "" for no limit. */
+    stock_quantity?: string;
 }
 
 export const fetchProductsPage = async (url?: string, params?: Record<string, string | number>): Promise<PaginatedProductsResponse> => {
@@ -174,6 +178,7 @@ export const createProduct = async (data: ProductCreateData, token: string) => {
     if (data.product_type) formData.append('product_type', data.product_type);
     if (data.image) formData.append('image', data.image);
     if (data.category) formData.append('category_id', data.category.toString());
+    if (data.stock_quantity !== undefined) formData.append('stock_quantity', data.stock_quantity);
 
     const response = await axios.post(`${getApiUrl()}/api/products/`, formData, {
         headers: {
@@ -201,6 +206,8 @@ export const updateProduct = async (id: number, data: Partial<ProductCreateData>
     if (data.product_type) formData.append('product_type', data.product_type);
     if (data.image) formData.append('image', data.image);
     if (data.category) formData.append('category_id', data.category.toString());
+    // An empty string clears the stock count, so the product has no limit.
+    if (data.stock_quantity !== undefined) formData.append('stock_quantity', data.stock_quantity);
 
     const response = await axios.patch(`${getApiUrl()}/api/products/${id}/`, formData, {
         headers: {

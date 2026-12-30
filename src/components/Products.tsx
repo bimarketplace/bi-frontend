@@ -75,6 +75,11 @@ const ProductCard = ({ product, onSelect }: ProductCardProps) => {
             target.src = "/assets/images/placeholder.png";
           }}
         />
+        {product.stock_quantity === 0 && (
+          <span className="absolute left-2 top-2 rounded-full bg-black/75 px-2.5 py-1 text-[11px] font-semibold text-white">
+            Out of stock
+          </span>
+        )}
       </div>
 
       <div className="flex-1 p-3 flex flex-col gap-2">

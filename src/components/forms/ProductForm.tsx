@@ -19,6 +19,7 @@ interface ProductFormProps {
         product_type: string;
         category: string | number;
         image_url?: string;
+        stock_quantity?: number | null;
     };
     onSubmit: (formData: any) => Promise<void>;
     isLoading: boolean;
@@ -34,7 +35,8 @@ export default function ProductForm({ initialData, onSubmit, isLoading, submitTe
         description: initialData?.description || '',
         product_type: initialData?.product_type || 'physical',
         image: null as File | null,
-        category: initialData?.category || ''
+        category: initialData?.category || '',
+        stock_quantity: initialData?.stock_quantity == null ? '' : String(initialData.stock_quantity)
     });
 
     useEffect(() => {
@@ -163,6 +165,20 @@ export default function ProductForm({ initialData, onSubmit, isLoading, submitTe
                             className="w-full pl-11 pr-4 py-3 bg-zinc-50 border border-zinc-100 rounded-xl focus:outline-none focus:ring-4 focus:ring-[#008000]/5 focus:bg-white focus:border-[#008000] transition-all font-medium text-sm"
                         />
                     </div>
+                </div>
+
+                <div>
+                    <label htmlFor="product-stock" className="block text-xs font-bold text-zinc-900 mb-2 uppercase tracking-wider">Quantity in stock</label>
+                    <input
+                        id="product-stock"
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="Leave blank if unlimited"
+                        value={formData.stock_quantity}
+                        onChange={(e) => setFormData({ ...formData, stock_quantity: e.target.value.replace(/\D/g, '') })}
+                        className="w-full px-4 py-3 bg-zinc-50 border border-zinc-100 rounded-xl focus:outline-none focus:ring-4 focus:ring-[#008000]/5 focus:bg-white focus:border-[#008000] transition-all font-medium text-sm"
+                    />
+                    <p className="mt-1.5 text-xs text-zinc-500">Buyers can&apos;t order more than this. It goes down by itself with each sale.</p>
                 </div>
 
                 <div>

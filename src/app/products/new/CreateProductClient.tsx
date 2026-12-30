@@ -33,7 +33,8 @@ export default function CreateProductPage() {
         description: '',
         product_type: 'physical',
         image: null as File | null,
-        category: '' as string | number
+        category: '' as string | number,
+        stock_quantity: ''
     });
 
     useEffect(() => {
@@ -234,6 +235,20 @@ export default function CreateProductPage() {
                         </div>
 
                         <div>
+                                <label htmlFor="product-stock" className="block text-sm font-bold text-zinc-900 mb-2 uppercase tracking-wider">Quantity in stock</label>
+                                <input
+                                    id="product-stock"
+                                    type="text"
+                                    inputMode="numeric"
+                                    placeholder="Leave blank if unlimited"
+                                    value={formData.stock_quantity}
+                                    onChange={(e) => setFormData({ ...formData, stock_quantity: e.target.value.replace(/\D/g, '') })}
+                                    className="w-full px-4 py-4 bg-zinc-50 border border-zinc-100 rounded-[16px] focus:outline-none focus:ring-4 focus:ring-primary-600/5 focus:bg-white focus:border-primary-600 transition-all font-medium text-sm"
+                                />
+                                <p className="mt-1.5 text-xs text-zinc-500">Buyers can&apos;t order more than this. It goes down by itself with each sale.</p>
+                            </div>
+
+                            <div>
                             <label className="block text-sm font-bold text-zinc-900 mb-2 uppercase tracking-wider">Description</label>
                             <div className="relative">
                                 <div className="absolute top-4 left-4 pointer-events-none text-zinc-400">

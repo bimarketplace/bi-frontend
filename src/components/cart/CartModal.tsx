@@ -458,8 +458,12 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
                         <button
                           type="button"
                           onClick={() => updateQuantity(item.product.id, item.quantity + 1)}
+                          disabled={
+                            typeof item.product.stock_quantity === "number" &&
+                            item.quantity >= item.product.stock_quantity
+                          }
                           aria-label={`Increase ${item.product.name} quantity`}
-                          className="flex h-6 w-5 items-center justify-center text-[18px] font-light leading-none text-[#b8b8b8]"
+                          className="flex h-6 w-5 items-center justify-center text-[18px] font-light leading-none text-[#b8b8b8] disabled:cursor-not-allowed disabled:opacity-40"
                         >
                           +
                         </button>

@@ -49,6 +49,7 @@ interface Product {
     comments: Comment[];
     user_vote: number;
     product_type: string;
+    stock_quantity?: number | null;
 }
 
 export default function ProductDetails({ initialProduct, id }: { initialProduct: Product; id: string }) {
@@ -302,11 +303,14 @@ export default function ProductDetails({ initialProduct, id }: { initialProduct:
                                 <button
                                     type="button"
                                     onClick={handleBuyNow}
-                                    disabled={!isReady}
+                                    disabled={!isReady || product.stock_quantity === 0}
                                     className="mt-8 flex items-center justify-center gap-3 w-full py-5 bg-[#008000] text-white rounded-[20px] font-black text-lg hover:scale-[1.02] transition-all shadow-xl shadow-primary-900/10 disabled:opacity-50"
                                 >
-                                    Buy Now with escrow
+                                    {product.stock_quantity === 0 ? "Out of stock" : "Buy Now with escrow"}
                                 </button>
+                                {typeof product.stock_quantity === "number" && product.stock_quantity > 0 && product.stock_quantity <= 5 && (
+                                    <p className="mt-3 text-center text-sm font-semibold text-[#008000]">Only {product.stock_quantity} left</p>
+                                )}
 
                                 <button
                                     onClick={handleChatSeller}
