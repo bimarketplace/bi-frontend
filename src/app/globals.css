@@ -24,11 +24,9 @@
   --color-brand-green: #008000;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #022c22;
-    --foreground: #ecfdf5;
-  }
+/* The app is designed light-only. Keep it white even when the phone is in dark mode. */
+:root {
+  color-scheme: light;
 }
 
 body {
