@@ -30,6 +30,8 @@ export interface Message {
     is_read: boolean;
     kind: "USER" | "SYSTEM" | "EVIDENCE" | "DECISION";
     created_at: string;
+    /** Order status changes carry `to_status`, used to show a short label. */
+    metadata?: { order_id?: string; from_status?: string; to_status?: string } | null;
 }
 
 export interface Conversation {

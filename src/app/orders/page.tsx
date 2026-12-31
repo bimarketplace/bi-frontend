@@ -14,6 +14,7 @@ import {
   ShipmentDetails,
 } from "@/lib/escrow";
 import { loginUrlFor } from "@/lib/callbackUrl";
+import ReportIssueSheet from "@/components/orders/ReportIssueSheet";
 
 type OrderRole = "buyer" | "seller";
 
@@ -101,8 +102,7 @@ export default function OrdersPage() {
   const [orders, setOrders] = useState<EscrowOrder[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [actionOrder, setActionOrder] = useState<string | null>(null);
-  const [disputeReasons, setDisputeReasons] = useState<Record<string, string>>({});
-  const [openDispute, setOpenDispute] = useState<string | null>(null);
+  const [reportingOrder, setReportingOrder] = useState<EscrowOrder | null>(null);
   const [confirmingOrder, setConfirmingOrder] = useState<EscrowOrder | null>(null);
   const [shippingOrder, setShippingOrder] = useState<EscrowOrder | null>(null);
   const [shipMethod, setShipMethod] = useState<"meetup" | "dispatch">("meetup");
@@ -123,7 +123,7 @@ export default function OrdersPage() {
     if (nextRole === role) return;
     setOrders([]);
     setIsLoading(true);
-    setOpenDispute(null);
+    setReportingOrder(null);
     setRole(nextRole);
   };
 
@@ -210,17 +210,13 @@ export default function OrdersPage() {
     if (done) setConfirmingOrder(null);
   };
 
-  const submitDispute = async (orderId: string) => {
-    const reason = disputeReasons[orderId]?.trim();
-    if (!session?.access_token || !reason || actionOrder) {
-      if (!reason) toast.error("Add a short reason before opening a dispute.");
-      return;
-    }
+  const submitDispute = async (orderId: string, reason: string) => {
+    if (!session?.access_token || actionOrder) return;
     setActionOrder(orderId);
     try {
       await disputeEscrowOrder(session.access_token, orderId, reason);
       toast.success("Issue reported. The payment stays in escrow while we review it.");
-      setOpenDispute(null);
+      setReportingOrder(null);
       await refreshOrders();
     } catch (error) {
       console.error("Failed to open order dispute:", error);
@@ -284,7 +280,6 @@ export default function OrdersPage() {
           {orders.map((order) => {
             const busy = actionOrder === order.id;
             const canDispute = role === "buyer" && ["paid", "shipped", "delivered"].includes(order.status);
-            const isDisputeOpen = openDispute === order.id;
             return (
               <article key={order.id} className="rounded-2xl border border-zinc-100 bg-white p-5 shadow-sm sm:p-6">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -358,42 +353,15 @@ export default function OrdersPage() {
                       {busy ? "Updating…" : "Confirm receipt"}
                     </button>
                   )}
-                  {canDispute && !isDisputeOpen && (
+                  {canDispute && (
                     <button
                       type="button"
                       disabled={actionOrder !== null}
-                      onClick={() => setOpenDispute(order.id)}
+                      onClick={() => setReportingOrder(order)}
                       className="rounded-full border border-red-200 px-5 py-2.5 text-sm font-semibold text-red-700 disabled:opacity-50"
                     >
                       Report an issue
                     </button>
-                  )}
-                  {canDispute && isDisputeOpen && (
-                    <div className="flex w-full flex-col gap-2 sm:flex-row">
-                      <input
-                        aria-label={`Dispute reason for order ${order.id}`}
-                        autoFocus
-                        value={disputeReasons[order.id] ?? ""}
-                        onChange={(event) => setDisputeReasons({ ...disputeReasons, [order.id]: event.target.value })}
-                        placeholder="What went wrong with this order?"
-                        className="min-w-0 flex-1 rounded-xl border border-zinc-200 px-4 py-2.5 text-sm"
-                      />
-                      <button
-                        type="button"
-                        disabled={busy || actionOrder !== null}
-                        onClick={() => void submitDispute(order.id)}
-                        className="rounded-full border border-red-200 px-5 py-2.5 text-sm font-semibold text-red-700 disabled:opacity-50"
-                      >
-                        {busy ? "Sending…" : "Submit issue"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setOpenDispute(null)}
-                        className="rounded-full px-4 py-2.5 text-sm font-semibold text-zinc-600 hover:bg-zinc-50"
-                      >
-                        Cancel
-                      </button>
-                    </div>
                   )}
                 </div>
               </article>
@@ -432,7 +400,7 @@ export default function OrdersPage() {
               <button
                 type="button"
                 onClick={() => {
-                  setOpenDispute(confirmingOrder.id);
+                  setReportingOrder(confirmingOrder);
                   setConfirmingOrder(null);
                 }}
                 className="rounded-full border border-red-200 px-6 py-3 text-sm font-semibold text-red-700"
@@ -513,6 +481,14 @@ export default function OrdersPage() {
             </button>
           </section>
         </div>
+      )}
+      {reportingOrder && (
+        <ReportIssueSheet
+          vendorName={reportingOrder.seller_username}
+          isSubmitting={actionOrder === reportingOrder.id}
+          onClose={() => setReportingOrder(null)}
+          onSubmit={(reason) => void submitDispute(reportingOrder.id, reason)}
+        />
       )}
     </main>
   );

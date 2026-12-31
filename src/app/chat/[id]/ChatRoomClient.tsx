@@ -23,6 +23,23 @@ const formatDividerDate = (dateStr: string) => {
     }
 };
 
+// Short labels for order steps shown in the chat. Problems are shown in red.
+const ORDER_STATUS_LABELS: Record<string, { label: string; problem?: boolean }> = {
+    pending_payment: { label: "Awaiting payment" },
+    paid: { label: "Order placed" },
+    shipped: { label: "Order on the way" },
+    delivered: { label: "Delivery arrived" },
+    released: { label: "Payment released" },
+    disputed: { label: "Dispute raised", problem: true },
+    refund_pending: { label: "Refund in progress", problem: true },
+    refunded: { label: "Order refunded", problem: true },
+    refund_failed: { label: "Refund failed", problem: true },
+    expired: { label: "Order expired", problem: true },
+};
+
+const formatMessageTime = (createdAt: string) =>
+    new Date(createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
 export default function ChatRoomClient({ conversationId }: { conversationId: number }) {
     const { data: session, status: sessionStatus } = useSession();
     const [messages, setMessages] = useState<Message[]>([]);
@@ -300,24 +317,42 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
                                         {formatDividerDate(msg.created_at)}
                                     </div>
                                 )}
-                                <div className={`flex ${isSystem ? 'justify-center' : isMe ? 'justify-end' : 'justify-start'}`}>
-                                    <div className={`max-w-[80%] ${isSystem ? 'items-center' : isMe ? 'items-end' : 'items-start'}`}>
+                                {isSystem ? (() => {
+                                    const status = msg.metadata?.to_status ? ORDER_STATUS_LABELS[msg.metadata.to_status] : undefined;
+                                    return (
+                                        <div className="flex flex-col items-center gap-2 py-2">
+                                            <span
+                                                className={`rounded-full px-4 py-2 text-center text-[15px] leading-snug ${
+                                                    status?.problem ? "bg-[#fdeeee] text-[#f06a6a]" : "bg-[#eef7ee] text-[#4caf50]"
+                                                }`}
+                                            >
+                                                {status?.label ?? msg.body}
+                                            </span>
+                                            <div className="flex w-full max-w-[200px] items-center gap-3 text-[10px] font-medium text-zinc-400">
+                                                <span className="h-px flex-1 bg-zinc-200" />
+                                                {formatMessageTime(msg.created_at)}
+                                                <span className="h-px flex-1 bg-zinc-200" />
+                                            </div>
+                                        </div>
+                                    );
+                                })() : (
+                                <div className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
+                                    <div className={`max-w-[80%] ${isMe ? 'items-end' : 'items-start'}`}>
                                         <div
                                             className={`inline-block rounded-[28px] px-4 py-3 text-[15px] leading-snug ${
-                                                isSystem
-                                                    ? 'bg-amber-50 text-amber-950 text-center'
-                                                    : isMe
+                                                isMe
                                                     ? 'bg-[#dfe6df] text-zinc-900 rounded-br-lg'
                                                     : 'bg-[#16a34a] text-white rounded-bl-lg'
                                             }`}
                                         >
                                             {msg.body}
                                         </div>
-                                        <div className={`mt-1 text-[10px] font-medium text-zinc-500 ${isSystem ? 'text-center' : isMe ? 'text-right' : 'text-left'}`}>
-                                            {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                        <div className={`mt-1 text-[10px] font-medium text-zinc-500 ${isMe ? 'text-right' : 'text-left'}`}>
+                                            {formatMessageTime(msg.created_at)}
                                         </div>
                                     </div>
                                 </div>
+                                )}
                             </div>
                         );
                     })}
