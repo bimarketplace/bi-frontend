@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { Cancel01Icon, Location01Icon, ArrowLeft01Icon, MinusSignIcon, PlusSignIcon, Share01Icon } from "hugeicons-react";
 import { Product as ProductType } from "@/lib/products";
 import { useCart } from "@/context/CartContext";
@@ -27,6 +28,9 @@ const ProductModal = ({ product, onClose }: ProductModalProps) => {
   const [quantity, setQuantity] = useState(1);
   const stock = typeof product.stock_quantity === "number" ? product.stock_quantity : null;
   const isSoldOut = stock === 0;
+  // Sellers viewing their own product only get an edit button.
+  const viewerUsername = (session?.user as { username?: string } | undefined)?.username;
+  const isOwnProduct = Boolean(viewerUsername && product.seller?.username === viewerUsername);
 
   useEffect(() => {
     const timer = setTimeout(() => setIsOpening(true), 10);
@@ -223,7 +227,7 @@ const ProductModal = ({ product, onClose }: ProductModalProps) => {
                   <p className="mt-2 text-sm font-semibold text-[#008000]">Only {stock} left</p>
                 ) : null}
 
-                {!isSoldOut && (
+                {!isSoldOut && !isOwnProduct && (
                 <div className="mt-5 flex items-center justify-between border-y border-zinc-200 py-4">
                   <span className="text-sm font-medium text-zinc-900">Quantity</span>
                   <div className="flex items-center gap-3 rounded-full border border-zinc-300 px-2 py-1">
@@ -261,6 +265,14 @@ const ProductModal = ({ product, onClose }: ProductModalProps) => {
 
         {/* Footer Actions */}
         <div className="shrink-0 border-t border-zinc-200 bg-white px-5 pb-[calc(env(safe-area-inset-bottom)+16px)] pt-4 sm:px-6 sm:py-5">
+          {isOwnProduct ? (
+            <Link
+              href={`/products/edit/${product.id}`}
+              className="flex min-h-[52px] w-full items-center justify-center rounded-full border border-black bg-white text-sm font-semibold text-zinc-950 shadow-[0_3px_0_#000] transition-transform active:translate-y-0.5"
+            >
+              Edit product
+            </Link>
+          ) : (
           <div className="flex flex-col gap-3">
             <button
               type="button"
@@ -287,6 +299,7 @@ const ProductModal = ({ product, onClose }: ProductModalProps) => {
               {isStartingChat ? "Starting chat..." : "Message Vendor"}
             </button>
           </div>
+          )}
         </div>
       </div>
     </div>

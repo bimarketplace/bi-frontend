@@ -2,17 +2,11 @@
 
 import { signOut, useSession } from "next-auth/react";
 import { useState, useEffect } from "react";
-import { fetchProductsPage, deleteProduct, Product } from "@/lib/products";
+import { fetchProductsPage, Product } from "@/lib/products";
 import Link from "next/link";
 import Image from "next/image";
 import {
-  PlusSignIcon,
-  PencilEdit01Icon,
-  Delete02Icon,
   Settings01Icon,
-  Search02Icon,
-  ArrowLeft02Icon,
-  ArrowRight02Icon,
   CheckmarkBadge01Icon,
   Logout01Icon,
   Wallet01Icon,
@@ -25,42 +19,14 @@ import { toast } from "react-hot-toast";
 import { fetchUserProfile } from "@/lib/auth";
 import { Container } from "@/components/layout/Container";
 import { Avatar } from "@/components/layout/Navbar";
-import CreateProductModal from "@/components/CreateProductModal";
 import ProfileSettingsModal from "@/components/ProfileSettingsModal";
-
-// Simple Alert icon component
-const AlertIcon = () => (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="2" />
-      <path d="M12 8V12M12 16H12.01" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  );
-
-const EmptyState = ({ onAdd }: { onAdd: () => void }) => (
-    <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
-      <div className="bg-gray-100 rounded-full p-6 mb-4">
-        <AlertIcon />
-      </div>
-      <h3 className="text-lg font-semibold text-gray-700 mb-2">No products yet</h3>
-      <p className="text-sm text-gray-500 mb-8">Start your marketplace journey by creating your first product.</p>
-      <button
-        onClick={onAdd}
-        className="flex items-center gap-2 bg-[#008000] text-white px-8 py-3.5 rounded-[12px] font-bold hover:bg-zinc-800 transition-all hover:scale-[1.02]"
-      >
-        <PlusSignIcon size={20} />
-        Add First Product
-      </button>
-    </div>
-  );
 
 export default function ProfilePage() {
   const { data: session } = useSession();
   const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
 
   // Profile settings states
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   
   // Control the "Contact Admin" info modal
   const [isVerificationModalOpen, setIsVerificationModalOpen] = useState(false);
@@ -77,21 +43,14 @@ export default function ProfilePage() {
     lga: null as number | null,
   });
 
-  const [search, setSearch] = useState("");
-  const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
-  const [categoriesState, setCategoriesState] = useState<any[]>([]);
 
   const refreshData = async () => {
     if (!session?.access_token) return;
-    setLoading(true);
     try {
       const username = (session.user as any).username || session.user?.name;
-      const fetchCategories = await import("@/lib/categories").then(m => m.fetchCategories);
-      
-      const [productsData, profile, categoriesData] = await Promise.all([
+      const [productsData, profile] = await Promise.all([
         fetchProductsPage(undefined, { seller__username: username }),
         fetchUserProfile((session as any).access_token),
-        fetchCategories()
       ]);
 
       // Load every page of the seller's listings, not just the first.
@@ -109,7 +68,6 @@ export default function ProfilePage() {
       );
       
       setProducts(myProducts);
-      setCategoriesState(categoriesData);
       
       // Check the profile object, fallback to checking your own products' seller data
       const verifiedStatus = profile.is_verified || profile.user?.is_verified || myProducts[0]?.seller?.is_verified || false;
@@ -126,71 +84,12 @@ export default function ProfilePage() {
     } catch (error) {
       console.error("Failed to fetch profile data:", error);
       toast.error("Failed to load profile data");
-    } finally {
-      setLoading(false);
     }
   };
 
   useEffect(() => {
     if (session) refreshData();
   }, [session]);
-
-  // The backend refuses a listing until WhatsApp, bio, state and LGA are all set.
-  const openCreateProduct = async () => {
-    let profile: any = profileData;
-    // WhatsApp is optional: buyers reach sellers through the in-app chat.
-    const isComplete = (p: any) => Boolean(p.bio && p.state && p.lga);
-    // The profile may have just been saved; check the server before sending the seller back to Settings.
-    if (!isComplete(profile) && session?.access_token) {
-      try {
-        const fresh = await fetchUserProfile((session as any).access_token);
-        profile = {
-          whatsapp_number: fresh.whatsapp_number || '',
-          bio: fresh.bio || '',
-          state: fresh.state ?? null,
-          lga: fresh.lga ?? null,
-        };
-        setProfileData((current) => ({ ...current, ...profile }));
-      } catch (error) {
-        console.error("Could not refresh profile before listing:", error);
-      }
-    }
-    if (!isComplete(profile)) {
-      const missing = [
-        !profile.bio && "a short bio",
-        !profile.state && "your state",
-        !profile.lga && "your LGA",
-      ].filter(Boolean) as string[];
-      const list = missing.length > 1
-        ? `${missing.slice(0, -1).join(", ")} and ${missing[missing.length - 1]}`
-        : missing[0];
-      toast.error(`Add ${list} in Settings before listing a product.`);
-      setIsModalOpen(true);
-      return;
-    }
-    setIsCreateModalOpen(true);
-  };
-
-  const handleDelete = async (id: number) => {
-    if (!window.confirm("Are you sure you want to delete this product?")) return;
-
-    try {
-      await deleteProduct(id, (session as any).access_token);
-      setProducts(products.filter(p => p.id !== id));
-      toast.success("Product deleted successfully");
-    } catch (error) {
-      console.error("Delete error:", error);
-      toast.error("Failed to delete product");
-    }
-  };
-
-  const filteredProducts = products.filter((product) => {
-    const lowerSearch = search.toLowerCase();
-    const matchesSearch = product.name?.toLowerCase().includes(lowerSearch) ||
-      product.description?.toLowerCase().includes(lowerSearch);
-    const matchesCategory = selectedCategoryId === null || product.category?.id === selectedCategoryId;
-    return matchesSearch && matchesCategory;
-  });
 
   if (!session) {
     return (
@@ -272,10 +171,10 @@ export default function ProfilePage() {
           <Note01Icon size={23} strokeWidth={1.7} />
           <span>My Orders</span>
         </Link>
-        <button type="button" onClick={openCreateProduct} className={`${menuRowClass} w-[calc(100%-4rem)] text-left`}>
+        <Link href="/profile/listings" className={menuRowClass}>
           <Store01Icon size={23} strokeWidth={1.7} />
-          <span>{products.length > 0 ? "Add a Product" : "Become a Vendor"}</span>
-        </button>
+          <span>{products.length > 0 ? `My Listings (${products.length})` : "Become a Vendor"}</span>
+        </Link>
         {!isVerified && products.length > 0 && (
           <button
             type="button"
@@ -304,61 +203,6 @@ export default function ProfilePage() {
         </button>
       </nav>
 
-      {(loading || products.length > 0) && (
-        <section aria-labelledby="mobile-listings-title" className="px-8 pt-8">
-          <div className="flex items-center justify-between">
-            <h2 id="mobile-listings-title" className="text-[16px] font-semibold text-black">
-              My Listings{!loading && ` (${products.length})`}
-            </h2>
-            <button
-              type="button"
-              onClick={openCreateProduct}
-              className="flex h-[32px] shrink-0 items-center gap-1 rounded-full border border-black bg-[#008000] pl-2.5 pr-3.5 text-[13px] font-semibold text-white shadow-[0_2px_0_#000] transition-transform active:translate-y-0.5"
-            >
-              <PlusSignIcon size={15} strokeWidth={2.2} />
-              Add Product
-            </button>
-          </div>
-          {loading ? (
-            <p className="py-8 text-center text-[13px] text-[#b8b8b8]">Loading your listings...</p>
-          ) : (
-            <ul className="mt-2 divide-y divide-[#eeeeee]">
-              {products.map((product) => (
-                <li key={product.id} className="flex items-center gap-3 py-4">
-                  <Link href={`/products/${product.id}`} className="relative h-14 w-14 shrink-0 overflow-hidden rounded-md bg-[#f5f5f5]">
-                    <Image
-                      src={product.image_url || "/assets/images/placeholder.png"}
-                      alt={product.name}
-                      fill
-                      className="object-cover"
-                      unoptimized
-                    />
-                  </Link>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[14px] font-medium text-[#111]">{product.name}</p>
-                    <p className="mt-1 text-[13px] text-[#777]">₦{parseFloat(product.price).toLocaleString()}</p>
-                  </div>
-                  <Link
-                    href={`/products/edit/${product.id}`}
-                    aria-label={`Edit ${product.name}`}
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gray-100 bg-gray-50 text-gray-900"
-                  >
-                    <PencilEdit01Icon size={16} />
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(product.id)}
-                    aria-label={`Delete ${product.name}`}
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gray-100 bg-gray-50 text-gray-400 hover:bg-red-50 hover:text-red-500"
-                  >
-                    <Delete02Icon size={16} />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
     </section>
 
     <div className="hidden w-full bg-white pt-25 pb-20 min-h-screen md:block">
@@ -423,164 +267,22 @@ export default function ProfilePage() {
                     <Logout01Icon size={18} />
                     Sign Out
                 </button>
-                <button
-                    onClick={openCreateProduct}
+                <Link
+                    href="/profile/listings"
                     className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-[#008000] text-white px-5 py-2.5 rounded-xl text-[14px] font-bold hover:bg-zinc-800 transition-all shadow-sm cursor-pointer"
                 >
-                    <PlusSignIcon size={18} />
-                    Add Product
-                </button>
+                    <Store01Icon size={18} />
+                    {products.length > 0 ? `My Listings (${products.length})` : "Start Selling"}
+                </Link>
             </div>
           </div>
 
           <p className="text-sm font-medium text-gray-600 mb-8 max-w-3xl leading-relaxed">
-            {profileData.bio || `Welcome to ${storeName}'s store. Manage your listings and profile settings below.`}
+            {profileData.bio || `Welcome to ${storeName}'s store. Manage your listings and profile settings here.`}
           </p>
 
-          {/* Search Bar Container */}
-          <div className="flex items-center w-full max-w-2xl bg-white rounded-lg sm:rounded-xl p-1 shadow-2xl transition-all h-[52px] sm:h-[58px] overflow-hidden border border-gray-100">
-            <input
-              type="text"
-              placeholder="Search in your store..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="flex-1 px-4 text-zinc-800 placeholder:text-zinc-400 focus:outline-none font-medium bg-transparent text-[14px] sm:text-base h-full"
-            />
-            <div className="text-black px-5 h-full flex items-center justify-center shrink-0">
-              <Search02Icon size={20} />
-            </div>
-          </div>
         </div>
 
-        {/* Categories Bar */}
-        <div className="w-full mt-8 mb-5">
-          <div className="flex justify-end items-end mb-6">
-            <div className="hidden sm:flex gap-2">
-              <button 
-                onClick={() => {
-                  const el = document.getElementById('categories-scroll');
-                  if (el) el.scrollBy({ left: -300, behavior: 'smooth' });
-                }}
-                className="w-10 h-10 rounded-full border border-gray-200 flex items-center justify-center text-gray-400 hover:text-gray-900 hover:border-gray-900 transition-all cursor-pointer"
-              >
-                <ArrowLeft02Icon size={20} />
-              </button>
-              <button
-                onClick={() => {
-                  const el = document.getElementById('categories-scroll');
-                  if (el) el.scrollBy({ left: 300, behavior: 'smooth' });
-                }}
-                className="w-10 h-10 rounded-full border border-gray-200 flex items-center justify-center text-gray-400 hover:text-gray-900 hover:border-gray-900 transition-all cursor-pointer"
-              >
-                <ArrowRight02Icon size={20} />
-              </button>
-            </div>
-          </div>
-
-          <div
-            id="categories-scroll"
-            className="flex gap-4 overflow-x-auto pb-4 no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 scroll-smooth"
-          >
-            <button
-              onClick={() => setSelectedCategoryId(null)}
-              className={`flex-none w-fit py-2 px-4 rounded-full border transition-all duration-300 flex items-center gap-3 text-left group cursor-pointer
-                ${selectedCategoryId === null
-                  ? "text-white bg-[#008000] shadow-[0_4px_15px_rgba(0,128,0,0.1)]"
-                  : "bg-white border-gray-200 hover:border-gray-300 hover:shadow-sm"
-                }`}
-            >
-              <span className={`text-[12px] font-medium transition-colors ${selectedCategoryId === null ? "text-white" : "text-gray-700"}`}>
-                All Products
-              </span>
-            </button>
-
-            {categoriesState.map((category) => (
-              <button
-                key={category.id}
-                onClick={() => setSelectedCategoryId(category.id)}
-                className={`flex-none w-fit py-2 px-4 rounded-full border transition-all duration-300 flex items-center gap-3 text-left group cursor-pointer
-                  ${selectedCategoryId === category.id
-                    ? "text-white bg-[#008000] shadow-[0_4px_15px_rgba(0,128,0,0.1)]"
-                    : "bg-white border-gray-200 hover:border-gray-300 hover:shadow-sm"
-                  }`}
-              >
-                <span className={`text-[12px] font-medium transition-colors ${selectedCategoryId === category.id ? "text-white" : "text-gray-700"}`}>
-                  {category.name}
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="w-full mt-5">
-          {loading ? (
-            <div className="grid gap-6 justify-items-center grid-cols-2 lg:grid-cols-4 w-full">
-              {Array.from({ length: 8 }).map((_, index) => (
-                <div key={index} className="w-full rounded-[12px] bg-white border border-gray-200/40 shadow-sm p-4 animate-pulse">
-                  <div className="h-28 bg-gray-200 rounded-md mb-4" />
-                  <div className="h-4 bg-gray-200 rounded w-3/4 mb-2" />
-                  <div className="h-4 bg-gray-200 rounded w-1/2 mb-4" />
-                  <div className="h-8 bg-gray-200 rounded" />
-                </div>
-              ))}
-            </div>
-          ) : filteredProducts.length === 0 ? (
-            <EmptyState onAdd={openCreateProduct} />
-          ) : (
-            <div className="grid gap-6 justify-items-center transition-all duration-300 grid-cols-2 lg:grid-cols-4 w-full">
-                {filteredProducts.map((product) => (
-                  <div
-                    key={product.id}
-                    className="group relative w-full bg-white rounded-xl overflow-hidden border border-gray-100 hover:border-gray-200 hover:shadow-xl transition-all duration-300 flex flex-col h-full"
-                  >
-                    <div className="relative aspect-[16/10] overflow-hidden bg-gray-100">
-                        <Image
-                            src={product.image_url || "/assets/images/placeholder.png"}
-                            alt={product.name}
-                            fill
-                            className="object-cover transition-transform duration-500 group-hover:scale-105"
-                            unoptimized
-                        />
-                         <div className="absolute top-2 right-2 bg-white/95 backdrop-blur-sm px-2 py-1 rounded-lg font-bold text-[12px] shadow-sm border border-gray-100">
-                            ₦{parseFloat(product.price).toLocaleString()}
-                        </div>
-                    </div>
-
-                    <div className="flex-1 p-3 flex flex-col gap-2">
-                        <h3 className="text-[14px] font-medium text-gray-900 line-clamp-2 leading-snug">
-                            {product.name}
-                        </h3>
-                        
-                        <div className="mt-auto pt-2 flex flex-col gap-3">
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-2">
-                                    <span className="text-sm font-bold text-gray-900 truncate max-w-[120px]">
-                                        {storeName}
-                                    </span>
-                                </div>
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <Link
-                                    href={`/products/edit/${product.id}`}
-                                    className="flex-1 flex items-center justify-center gap-1.5 py-2 bg-gray-50 text-gray-900 rounded-lg text-[12px] font-bold hover:bg-gray-100 transition-colors border border-gray-100"
-                                >
-                                    <PencilEdit01Icon size={14} />
-                                    Edit
-                                </Link>
-                                <button
-                                    onClick={() => handleDelete(product.id)}
-                                    className="w-9 h-9 flex items-center justify-center bg-gray-50 text-gray-400 rounded-lg hover:bg-red-50 hover:text-red-500 transition-all border border-gray-100 cursor-pointer"
-                                >
-                                    <Delete02Icon size={16} />
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                  </div>
-                ))}
-            </div>
-          )}
-        </div>
       </Container>
     </div>
 
@@ -589,13 +291,6 @@ export default function ProfilePage() {
         <ProfileSettingsModal 
             initialData={profileData} 
             onClose={() => setIsModalOpen(false)} 
-            onSuccess={refreshData}
-        />
-      )}
-      {/* Create Product Modal */}
-      {isCreateModalOpen && (
-        <CreateProductModal 
-            onClose={() => setIsCreateModalOpen(false)} 
             onSuccess={refreshData}
         />
       )}

@@ -22,7 +22,7 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
             .catch((error) => {
                 console.error("Fetch error:", error);
                 toast.error("Product not found");
-                router.push("/profile");
+                router.push("/profile/listings");
             });
     }, [id, router]);
 
@@ -36,7 +36,7 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
         try {
             await updateProduct(parseInt(id), values, token);
             toast.success("Product updated successfully!");
-            router.push("/profile");
+            router.push("/profile/listings");
             router.refresh();
         } catch (error) {
             console.error("Update error:", error);
@@ -62,7 +62,7 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
                 submitText="Save Changes"
                 isLoading={isLoading}
                 onSubmit={handleSubmit}
-                onClose={() => router.push("/profile")}
+                onClose={() => router.push("/profile/listings")}
                 initialData={{
                     name: product.name,
                     price: product.price,

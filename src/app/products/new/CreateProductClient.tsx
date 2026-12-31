@@ -46,7 +46,7 @@ export default function CreateProductPage() {
         try {
             await createProduct(values, token);
             toast.success("Product listed successfully!");
-            router.push("/profile");
+            router.push("/profile/listings");
             router.refresh();
         } catch (error) {
             console.error("Creation error:", error);
@@ -72,7 +72,7 @@ export default function CreateProductPage() {
                 submitText="List Product"
                 isLoading={isLoading}
                 onSubmit={handleSubmit}
-                onClose={() => router.push("/profile")}
+                onClose={() => router.push("/profile/listings")}
             />
         </div>
     );

@@ -7,6 +7,9 @@ import { ArrowLeft02Icon, SentIcon } from "hugeicons-react";
 import Link from "next/link";
 import Image from "next/image";
 import MessagePushNotifications from "@/components/chat/MessagePushNotifications";
+import ProductModal from "@/components/ProductModal";
+import { fetchProductById, Product } from "@/lib/products";
+import toast from "react-hot-toast";
 
 const formatDividerDate = (dateStr: string) => {
     const d = new Date(dateStr);
@@ -53,6 +56,21 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
     const { data: session, status: sessionStatus } = useSession();
     const [messages, setMessages] = useState<Message[]>([]);
     const [conversation, setConversation] = useState<Conversation | null>(null);
+    const [openProduct, setOpenProduct] = useState<Product | null>(null);
+    const [isOpeningProduct, setIsOpeningProduct] = useState(false);
+
+    // Opens the product pop-up over the chat; closing it returns here.
+    const showProduct = async (productId: number) => {
+        setIsOpeningProduct(true);
+        try {
+            setOpenProduct(await fetchProductById(productId));
+        } catch (error) {
+            console.error("Could not load product:", error);
+            toast.error("This product is no longer available.");
+        } finally {
+            setIsOpeningProduct(false);
+        }
+    };
     const [newMessage, setNewMessage] = useState("");
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState("");
@@ -302,18 +320,22 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
                                     <p className="truncate text-xs font-medium text-zinc-900">{conversation.product.name}</p>
                                 </div>
                             </div>
-                            <Link
-                                href={`/products/${conversation.product.id}`}
-                                className="inline-flex min-h-[42px] shrink-0 items-center justify-center rounded-full border border-black bg-[#008000] px-5 text-sm font-semibold text-white shadow-[0_3px_0_#000] transition-transform active:translate-y-0.5"
+                            <button
+                                type="button"
+                                onClick={() => void showProduct(conversation.product!.id)}
+                                disabled={isOpeningProduct}
+                                className="inline-flex min-h-[42px] shrink-0 items-center justify-center rounded-full border border-black bg-[#008000] px-5 text-sm font-semibold text-white shadow-[0_3px_0_#000] transition-transform active:translate-y-0.5 disabled:opacity-60"
                             >
-                                Buy Now
-                            </Link>
+                                {isOpeningProduct ? "Opening..." : "Buy Now"}
+                            </button>
                         </div>
                         <p className="mt-2 text-center text-[9px] leading-3 text-zinc-400">
                             This vendor typically replies within 30 mins.
                         </p>
                     </div>
                 )}
+
+                {openProduct && <ProductModal product={openProduct} onClose={() => setOpenProduct(null)} />}
 
                 <div className="min-h-0 flex-1 overflow-y-auto bg-white p-3">
                     {messages.map((msg, index) => {

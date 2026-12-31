@@ -1,11 +1,9 @@
 import { fetchProductById } from "@/lib/products";
-import ProductDetails from "./ProductDetails";
 import { Metadata } from "next";
 import SharedProductModal from "./SharedProductModal";
 
 type Props = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ openModal?: string }>;
 };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -43,9 +41,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 }
 
-export default async function Page({ params, searchParams }: Props) {
+// Product links (shared on WhatsApp, old bookmarks) open the product pop-up.
+// This route stays so link previews keep their title, photo and price.
+export default async function Page({ params }: Props) {
   const { id } = await params;
-  const { openModal } = await searchParams;
   const product = await fetchProductById(parseInt(id));
 
   // JSON-LD for Product
@@ -74,11 +73,7 @@ export default async function Page({ params, searchParams }: Props) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      {openModal === "1" ? (
-        <SharedProductModal product={product} />
-      ) : (
-        <ProductDetails initialProduct={product} id={id} />
-      )}
+      <SharedProductModal product={product} />
     </>
   );
 }
