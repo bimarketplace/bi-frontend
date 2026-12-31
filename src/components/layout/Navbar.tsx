@@ -117,7 +117,8 @@ export default function Navbar() {
     const isProfilePage = pathname.startsWith('/profile');
     const isWalletPage = pathname === '/wallet';
     const isNotificationsPage = pathname === '/notifications';
-    const showMobileBottomNav = !isAuthPage && !isChatRoom && !isWalletPage;
+    // Only the four tab pages show the bottom bar; every other page fills the screen.
+    const showMobileBottomNav = ['/', '/categories', '/chat', '/profile'].includes(pathname);
 
     const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 

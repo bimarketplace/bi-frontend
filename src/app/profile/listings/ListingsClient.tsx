@@ -140,7 +140,7 @@ export default function ListingsClient() {
   }
 
   return (
-    <section className="min-h-screen bg-white pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-20 md:pt-24">
+    <section className="min-h-screen bg-white pb-[calc(96px+env(safe-area-inset-bottom))] md:pb-20 md:pt-24">
       <div className="mx-auto w-full max-w-3xl">
         <header className="flex h-[60px] items-center justify-between gap-3 border-b border-[#dedede] px-5 md:h-auto md:border-b-0 md:pb-6">
           <div className="flex min-w-0 items-center gap-3">
@@ -155,13 +155,29 @@ export default function ListingsClient() {
             <button
               type="button"
               onClick={() => void openCreateProduct()}
-              className="flex h-[34px] shrink-0 items-center gap-1 rounded-full border border-black bg-[#008000] pl-2.5 pr-3.5 text-[13px] font-semibold text-white shadow-[0_2px_0_#000] transition-transform active:translate-y-0.5"
+              className="hidden h-[34px] shrink-0 items-center md:flex gap-1 rounded-full border border-black bg-[#008000] pl-2.5 pr-3.5 text-[13px] font-semibold text-white shadow-[0_2px_0_#000] transition-transform active:translate-y-0.5"
             >
               <PlusSignIcon size={15} strokeWidth={2.2} />
               Add Product
             </button>
           )}
         </header>
+
+        {!isLoading && products.length > 0 && (
+          <div
+            className="fixed inset-x-0 bottom-0 z-40 bg-gradient-to-t from-white via-white/90 to-transparent px-5 pt-6 md:hidden"
+            style={{ paddingBottom: "calc(16px + env(safe-area-inset-bottom))" }}
+          >
+            <button
+              type="button"
+              onClick={() => void openCreateProduct()}
+              className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full border border-black bg-[#008000] text-[14px] font-semibold text-white shadow-[0_3px_0_#000] transition-transform active:translate-y-0.5"
+            >
+              <PlusSignIcon size={18} strokeWidth={2.2} />
+              Add Product
+            </button>
+          </div>
+        )}
 
         {isLoading ? (
           <ul className="divide-y divide-[#eeeeee] px-5" aria-label="Loading listings">
