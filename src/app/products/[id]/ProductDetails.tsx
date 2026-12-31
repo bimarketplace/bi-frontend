@@ -55,7 +55,7 @@ interface Product {
 export default function ProductDetails({ initialProduct, id }: { initialProduct: Product; id: string }) {
     const { data: session } = useSession();
     const router = useRouter();
-    const { addToCart, isReady, openCart } = useCart();
+    const { buyNow, isReady } = useCart();
     const [product, setProduct] = useState<Product>(initialProduct);
     const [commentText, setCommentText] = useState("");
     const [isSubmittingComment, setIsSubmittingComment] = useState(false);
@@ -69,8 +69,7 @@ export default function ProductDetails({ initialProduct, id }: { initialProduct:
         }
 
         try {
-            addToCart(product);
-            openCart({ checkout: true });
+            buyNow(product);
         } catch (error) {
             console.error("Failed to add product to cart:", error);
             toast.error(error instanceof Error ? error.message : "Could not add this product to your cart.");

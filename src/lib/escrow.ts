@@ -222,6 +222,21 @@ export const mergeGuestCart = async (
   }
 };
 
+/**
+ * Records that the server cart now matches `items`, so the next merge replaces
+ * the server cart with the device cart instead of adding the two together.
+ */
+export const markGuestCartMerged = (
+  accountKey: string,
+  items: Array<{ product_id: number; quantity: number }>,
+) => {
+  const targetItems = [...items].sort((left, right) => left.product_id - right.product_id);
+  localStorage.setItem(
+    `biMarketplace.escrowCartMerge.${accountKey}`,
+    JSON.stringify({ sourceSignature: JSON.stringify(targetItems), targetItems }),
+  );
+};
+
 export const clearGuestCartMerge = (accountKey: string) => {
   localStorage.removeItem(`biMarketplace.escrowCartMerge.${accountKey}`);
 };

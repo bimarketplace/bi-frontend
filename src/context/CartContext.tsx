@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useMemo, useState, useSyncExternalStore } from "react";
 import { Product } from "@/lib/products";
+import { combineItems, readSavedItems, writeSavedItems } from "@/lib/buyNow";
 
 type CartSeller = Pick<Product["seller"], "username" | "avatar" | "avatar_url">;
 
@@ -93,6 +94,8 @@ interface CartContextType {
   isReady: boolean;
   isCartOpen: boolean;
   addToCart: (product: CartProduct, quantity?: number) => void;
+  /** Checks out just this product. The rest of the cart is set aside and comes back afterwards. */
+  buyNow: (product: CartProduct, quantity?: number) => void;
   updateQuantity: (productId: number, quantity: number) => void;
   replaceItems: (items: CartItem[]) => void;
   removeFromCart: (productId: number) => void;
@@ -104,6 +107,21 @@ interface CartContextType {
   isCheckoutRequested: boolean;
   itemCount: number;
 }
+
+const toCartProduct = (product: CartProduct): CartProduct => ({
+  id: product.id,
+  name: product.name,
+  price: String(product.price),
+  image_url: product.image_url ?? undefined,
+  seller: product.seller
+    ? {
+        username: product.seller.username,
+        avatar: product.seller.avatar,
+        avatar_url: product.seller.avatar_url,
+      }
+    : undefined,
+  stock_quantity: typeof product.stock_quantity === "number" ? product.stock_quantity : null,
+});
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
@@ -155,20 +173,7 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
           : `Only ${stock} of ${product.name} left${existing ? `, and you already have ${existing.quantity} in your cart` : ""}.`,
       );
     }
-    const cartProduct = {
-      id: product.id,
-      name: product.name,
-      price: String(product.price),
-      image_url: product.image_url ?? undefined,
-      seller: product.seller
-        ? {
-            username: product.seller.username,
-            avatar: product.seller.avatar,
-            avatar_url: product.seller.avatar_url,
-          }
-        : undefined,
-      stock_quantity: stock,
-    };
+    const cartProduct = toCartProduct(product);
     const nextItems = existing
       ? items.map((item) =>
           item.product.id === product.id
@@ -177,6 +182,23 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
         )
       : [...items, { product: cartProduct, quantity }];
     saveCart(nextItems);
+  };
+
+  const buyNow = (product: CartProduct, quantity: number = 1) => {
+    if (!isReady) {
+      throw new Error("Cart is still loading. Please try again.");
+    }
+    const stock = typeof product.stock_quantity === "number" ? product.stock_quantity : null;
+    if (stock !== null && quantity > stock) {
+      throw new Error(
+        stock === 0 ? `${product.name} is out of stock.` : `Only ${stock} of ${product.name} left.`,
+      );
+    }
+    const others = items.filter((item) => item.product.id !== product.id);
+    writeSavedItems(combineItems(readSavedItems(), others));
+    saveCart([{ product: toCartProduct(product), quantity }]);
+    setIsCheckoutRequested(true);
+    setIsCartOpen(true);
   };
 
   const removeFromCart = (productId: number) => {
@@ -213,6 +235,7 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
         isReady,
         isCartOpen,
         addToCart,
+        buyNow,
         updateQuantity,
         replaceItems: saveCart,
         removeFromCart,

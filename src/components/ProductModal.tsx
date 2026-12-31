@@ -22,7 +22,7 @@ const ProductModal = ({ product, onClose }: ProductModalProps) => {
   const router = useRouter();
   const [isClosing, setIsClosing] = useState(false);
   const [isOpening, setIsOpening] = useState(false);
-  const { addToCart, isReady, openCart } = useCart();
+  const { addToCart, buyNow, isReady, openCart } = useCart();
   const [isStartingChat, setIsStartingChat] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const stock = typeof product.stock_quantity === "number" ? product.stock_quantity : null;
@@ -46,9 +46,13 @@ const ProductModal = ({ product, onClose }: ProductModalProps) => {
     }
 
     try {
-      addToCart(product, quantity);
-      if (!goToCheckout) toast.success(`${quantity}x ${product.name} added to cart!`);
-      openCart({ checkout: goToCheckout });
+      if (goToCheckout) {
+        buyNow(product, quantity);
+      } else {
+        addToCart(product, quantity);
+        toast.success(`${quantity}x ${product.name} added to cart!`);
+        openCart();
+      }
       handleClose();
     } catch (error) {
       console.error("Failed to add product to cart:", error);

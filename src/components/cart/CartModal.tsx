@@ -20,9 +20,19 @@ import {
   createEscrowCheckout,
   createWalletTopUp,
   getWallet,
+  getEscrowCart,
   getWalletTopUp,
+  markGuestCartMerged,
   mergeGuestCart,
+  replaceEscrowCart,
 } from "@/lib/escrow";
+import {
+  clearBuyNow,
+  combineItems,
+  isBuyNowActive,
+  readSavedItems,
+  writeSavedItems,
+} from "@/lib/buyNow";
 import {
   DELIVERY_DRAFT_KEY,
   RESUME_CHECKOUT_KEY,
@@ -141,6 +151,54 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
   const [isNotesEditing, setIsNotesEditing] = useState(() => Boolean(delivery.notes));
   const [showPaymentInfo, setShowPaymentInfo] = useState(false);
   const autoCheckoutStarted = useRef(false);
+  // Opened normally, any set-aside items are put back (below), so there is nothing to mention.
+  const [savedForLaterCount, setSavedForLaterCount] = useState(() =>
+    isCheckoutRequested ? readSavedItems().reduce((total, item) => total + item.quantity, 0) : 0,
+  );
+
+  // Puts the items set aside by "Buy Now" back into the cart.
+  const restoreSavedItems = (baseItems: CartItem[]) => {
+    if (!isBuyNowActive()) return;
+    const restored = combineItems(baseItems, readSavedItems());
+    clearBuyNow();
+    replaceItems(restored);
+    const accountKey = session?.user?.email;
+    if (accountKey && localStorage.getItem(`biMarketplace.escrowCartMerge.${accountKey}`)) {
+      markGuestCartMerged(
+        accountKey,
+        restored.map(({ product, quantity }) => ({ product_id: product.id, quantity })),
+      );
+    }
+  };
+
+  // Opened normally after an unfinished "Buy Now": bring the other items back.
+  useEffect(() => {
+    if (isReady && !isCheckoutRequested && isBuyNowActive()) restoreSavedItems(items);
+    // Runs once the cart has loaded; restoreSavedItems reads the latest state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isReady]);
+
+  /**
+   * Makes the server cart match this checkout. For "Buy Now" it holds only the
+   * chosen product, and anything else already on the server is set aside.
+   */
+  const syncServerCart = async (token: string, accountKey: string) => {
+    if (!isBuyNowActive()) return mergeGuestCart(token, accountKey, items);
+    const serverCart = await getEscrowCart(token);
+    const buying = new Set(items.map(({ product }) => product.id));
+    const leftOnServer = mapServerCartItems(
+      serverCart.items.filter((item) => !buying.has(item.product_id)),
+      [],
+    );
+    if (leftOnServer.length > 0) {
+      const saved = combineItems(readSavedItems(), leftOnServer);
+      writeSavedItems(saved);
+      setSavedForLaterCount(saved.reduce((total, item) => total + item.quantity, 0));
+    }
+    const target = items.map(({ product, quantity }) => ({ product_id: product.id, quantity }));
+    markGuestCartMerged(accountKey, target);
+    return replaceEscrowCart(token, target);
+  };
 
   useEffect(() => {
     localStorage.setItem(DELIVERY_DRAFT_KEY, JSON.stringify(delivery));
@@ -152,6 +210,7 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
   }, []);
 
   const handleClose = () => {
+    restoreSavedItems(items);
     setIsClosing(true);
     setIsOpening(false);
     setTimeout(onClose, 300);
@@ -179,7 +238,7 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
       setIsSubmitting(true);
       const toastId = toast.loading("Checking your cart and current prices...");
       try {
-        const serverCart = await mergeGuestCart(session.access_token, accountKey, items);
+        const serverCart = await syncServerCart(session.access_token, accountKey);
         if (!cartMatchesServer(items, serverCart.items)) {
           replaceItems(mapServerCartItems(serverCart.items, items));
           toast.error(
@@ -213,7 +272,7 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
     setIsSubmitting(true);
     const toastId = toast.loading("Checking your wallet and placing the order...");
     try {
-      const serverCart = await mergeGuestCart(session.access_token, accountKey, items);
+      const serverCart = await syncServerCart(session.access_token, accountKey);
       if (!cartMatchesServer(items, serverCart.items)) {
         replaceItems(mapServerCartItems(serverCart.items, items));
         setStep("cart");
@@ -262,8 +321,17 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
       clearGuestCartMerge(accountKey);
       localStorage.removeItem(CHECKOUT_IDEMPOTENCY_KEY);
       localStorage.removeItem(RESUME_CHECKOUT_KEY);
-      clearCart();
-      toast.success("Order paid from your wallet.", { id: toastId });
+      const savedItems = isBuyNowActive() ? readSavedItems() : [];
+      clearBuyNow();
+      setSavedForLaterCount(0);
+      if (savedItems.length > 0) replaceItems(savedItems);
+      else clearCart();
+      toast.success(
+        savedItems.length > 0
+          ? "Order paid from your wallet. Your other items are back in your cart."
+          : "Order paid from your wallet.",
+        { id: toastId },
+      );
       handleClose();
       router.push("/orders");
     } catch (error) {
@@ -384,6 +452,12 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
 
         {/* Content */}
         <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-0 sm:p-4">
+          {savedForLaterCount > 0 && items.length > 0 && (
+            <p className="mx-5 mt-4 rounded-2xl border border-[#e5e5e5] bg-[#f6fbf6] px-4 py-3 text-[13px] leading-5 text-[#444] sm:mx-0 sm:mt-0">
+              You&apos;re buying only this item. {savedForLaterCount === 1 ? "1 other item" : `${savedForLaterCount} other items`} in your cart{" "}
+              {savedForLaterCount === 1 ? "is" : "are"} saved for later.
+            </p>
+          )}
           {items.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full text-gray-500 gap-3">
               <ShoppingBasket01Icon size={48} className="opacity-20" />
