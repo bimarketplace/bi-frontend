@@ -8,6 +8,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
     // Menu01Icon,
     Alert01Icon,
+    ArrowLeft02Icon,
     Logout01Icon,
     CheckmarkCircle01Icon,
     PlusSignIcon,
@@ -118,7 +119,13 @@ export default function Navbar() {
     const isWalletPage = pathname === '/wallet';
     const isNotificationsPage = pathname === '/notifications';
     // Only the four tab pages show the bottom bar; every other page fills the screen.
-    const showMobileBottomNav = ['/', '/categories', '/chat', '/profile'].includes(pathname);
+    const isTabPage = ['/', '/categories', '/chat', '/profile'].includes(pathname);
+    const showMobileBottomNav = isTabPage;
+    // Full-screen pages get a back arrow on mobile in place of the tab bar.
+    const goBack = () => {
+        if (window.history.length > 1) router.back();
+        else router.push('/');
+    };
 
     const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -194,7 +201,18 @@ export default function Navbar() {
             <header className={`fixed top-0 left-0 w-full z-50 bg-white transition-all duration-300 shadow-sm ${isLoggedIn && !isVerified ? 'mt-[40px]' : ''} ${isProfilePage || isWalletPage || pathname === '/chat' ? 'max-md:hidden' : ''}`}>
                 <Container className="!px-8 sm:!px-10 flex flex-col py-0">
                     <div className="flex items-center justify-between w-full gap-4">
-                        <Link href="/" aria-label="BI Marketplace home" className="-ml-4 flex h-[60px] items-center hover:opacity-80 transition-opacity">
+                        <div className="flex items-center gap-3">
+                        {!isTabPage && (
+                            <button
+                                type="button"
+                                onClick={goBack}
+                                aria-label="Go back"
+                                className="-ml-4 flex h-[60px] items-center text-black md:hidden"
+                            >
+                                <ArrowLeft02Icon size={18} strokeWidth={1.8} />
+                            </button>
+                        )}
+                        <Link href="/" aria-label="BI Marketplace home" className={`${isTabPage ? '-ml-4' : 'max-md:ml-0 -ml-4'} flex h-[60px] items-center hover:opacity-80 transition-opacity`}>
                             <Image
                                 src="/assets/images/bi.png"
                                 alt="BI Marketplace"
@@ -203,6 +221,7 @@ export default function Navbar() {
                                 className="h-[44px] w-[44px] object-contain"
                             />
                         </Link>
+                        </div>
 
                         {/* Right side actions & Menu Toggle */}
                         <div className="flex items-center gap-4 sm:gap-2">
