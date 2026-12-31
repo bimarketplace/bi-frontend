@@ -313,10 +313,10 @@ export default function ProfilePage() {
             <button
               type="button"
               onClick={openCreateProduct}
-              className="flex items-center gap-1 text-[14px] font-medium text-[#008000]"
+              className="flex h-[32px] shrink-0 items-center gap-1 rounded-full border border-black bg-[#008000] pl-2.5 pr-3.5 text-[13px] font-semibold text-white shadow-[0_2px_0_#000] transition-transform active:translate-y-0.5"
             >
-              <PlusSignIcon size={16} />
-              Add
+              <PlusSignIcon size={15} strokeWidth={2.2} />
+              Add Product
             </button>
           </div>
           {loading ? (
