@@ -37,6 +37,15 @@ const ORDER_STATUS_LABELS: Record<string, { label: string; problem?: boolean }> 
     expired: { label: "Order expired", problem: true },
 };
 
+const PROBLEM_STATUSES = new Set(
+    Object.entries(ORDER_STATUS_LABELS)
+        .filter(([, status]) => status.problem)
+        .map(([key]) => key),
+);
+
+// The first message of an order chat, sent before any status change.
+const ORDER_STARTED_LABEL: { label: string; problem?: boolean } = { label: "Awaiting confirmation" };
+
 const formatMessageTime = (createdAt: string) =>
     new Date(createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
@@ -257,17 +266,19 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
                 </header>
 
                 {conversation.order && (
-                    <Link
-                        href="/orders"
-                        className="shrink-0 border-b border-zinc-200 bg-emerald-50 px-4 py-2 text-xs text-emerald-950"
-                    >
-                        <span className="font-semibold">
-                            Transaction {conversation.order.id.slice(0, 8)}
-                        </span>
-                        <span className="ml-2 capitalize">
+                    <div className="flex shrink-0 justify-center border-b border-zinc-200 bg-white py-2">
+                        <Link
+                            href="/orders"
+                            aria-label={`Order ${conversation.order.id.slice(0, 8)}: ${conversation.order.status.replace(/_/g, " ")}. View orders.`}
+                            className={`rounded-full px-4 py-1.5 text-[14px] capitalize ${
+                                PROBLEM_STATUSES.has(conversation.order.status)
+                                    ? "bg-[#fdeeee] text-[#f06a6a]"
+                                    : "bg-[#eef7ee] text-[#4caf50]"
+                            }`}
+                        >
                             {conversation.order.status.replace(/_/g, " ")}
-                        </span>
-                    </Link>
+                        </Link>
+                    </div>
                 )}
 
                 {conversation.product && (
@@ -318,7 +329,11 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
                                     </div>
                                 )}
                                 {isSystem ? (() => {
-                                    const status = msg.metadata?.to_status ? ORDER_STATUS_LABELS[msg.metadata.to_status] : undefined;
+                                    const status = msg.metadata?.to_status
+                                        ? ORDER_STATUS_LABELS[msg.metadata.to_status]
+                                        : msg.metadata?.order_id
+                                        ? ORDER_STARTED_LABEL
+                                        : undefined;
                                     return (
                                         <div className="flex flex-col items-center gap-2 py-2">
                                             <span

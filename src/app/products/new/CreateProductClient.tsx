@@ -42,8 +42,8 @@ export default function CreateProductPage() {
             if (!session?.access_token) return;
             try {
                 const profile = await fetchUserProfile((session as any).access_token);
-                if (!profile.whatsapp_number || !profile.bio) {
-                    toast.error("Please complete your profile (WhatsApp and Bio) before listing a product.");
+                if (!profile.bio || !profile.state || !profile.lga) {
+                    toast.error("Add a short bio, your state and LGA in Settings before listing a product.");
                     router.push('/profile');
                 }
             } catch (error) {

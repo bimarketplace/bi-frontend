@@ -4,7 +4,7 @@ import { apiErrorMessage } from "@/lib/apiError";
 import { useSession } from "next-auth/react";
 import { useState, useEffect, use } from "react";
 import { useRouter } from "next/navigation";
-import { fetchProducts, updateProduct } from "@/lib/products";
+import { fetchProductById, updateProduct } from "@/lib/products";
 import { fetchCategories, Category } from "@/lib/categories";
 import { toast } from "react-hot-toast";
 import {
@@ -40,8 +40,8 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
     useEffect(() => {
         const getProduct = async () => {
             try {
-                const allProducts = await fetchProducts();
-                const product = allProducts.find((p: any) => p.id === parseInt(id));
+                // Only the product's seller can save changes; the backend enforces that.
+                const product = await fetchProductById(parseInt(id));
                 if (product) {
                     setFormData({
                         name: product.name,

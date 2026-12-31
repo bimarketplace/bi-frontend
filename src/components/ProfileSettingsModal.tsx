@@ -180,7 +180,7 @@ const ProfileSettingsModal = ({ initialData, onClose, onSuccess }: ProfileSettin
               </p>
 
               <div className="mt-4">
-                <label htmlFor="settings-whatsapp" className={labelClass}>WhatsApp number<RequiredMark /></label>
+                <label htmlFor="settings-whatsapp" className={labelClass}>WhatsApp number <span className="text-[12px] font-normal text-[#9a9a9a]">(Optional)</span></label>
                 <div className="relative">
                   <WhatsappIcon size={18} className="pointer-events-none absolute left-[15px] top-1/2 -translate-y-1/2 text-[#9a9a9a]" />
                   <input
@@ -193,7 +193,7 @@ const ProfileSettingsModal = ({ initialData, onClose, onSuccess }: ProfileSettin
                     className={`${inputClass} pl-[44px]`}
                   />
                 </div>
-                <p className="mt-2 px-[15px] text-[12px] text-[#9a9a9a]">Include the country code so buyers can reach you on WhatsApp.</p>
+                <p className="mt-2 px-[15px] text-[12px] text-[#9a9a9a]">Optional. Include the country code if you want buyers to reach you on WhatsApp too.</p>
               </div>
 
               <div className="mt-4">

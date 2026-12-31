@@ -138,7 +138,8 @@ export default function ProfilePage() {
   // The backend refuses a listing until WhatsApp, bio, state and LGA are all set.
   const openCreateProduct = async () => {
     let profile: any = profileData;
-    const isComplete = (p: any) => Boolean(p.whatsapp_number && p.bio && p.state && p.lga);
+    // WhatsApp is optional: buyers reach sellers through the in-app chat.
+    const isComplete = (p: any) => Boolean(p.bio && p.state && p.lga);
     // The profile may have just been saved; check the server before sending the seller back to Settings.
     if (!isComplete(profile) && session?.access_token) {
       try {
@@ -155,7 +156,15 @@ export default function ProfilePage() {
       }
     }
     if (!isComplete(profile)) {
-      toast.error("Add your WhatsApp number, a short bio, your state and LGA before listing a product.");
+      const missing = [
+        !profile.bio && "a short bio",
+        !profile.state && "your state",
+        !profile.lga && "your LGA",
+      ].filter(Boolean) as string[];
+      const list = missing.length > 1
+        ? `${missing.slice(0, -1).join(", ")} and ${missing[missing.length - 1]}`
+        : missing[0];
+      toast.error(`Add ${list} in Settings before listing a product.`);
       setIsModalOpen(true);
       return;
     }
