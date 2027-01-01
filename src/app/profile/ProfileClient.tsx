@@ -4,7 +4,6 @@ import { signOut, useSession } from "next-auth/react";
 import { useState, useEffect } from "react";
 import { fetchProductsPage, Product } from "@/lib/products";
 import Link from "next/link";
-import Image from "next/image";
 import {
   Settings01Icon,
   CheckmarkBadge01Icon,
@@ -19,10 +18,12 @@ import { toast } from "react-hot-toast";
 import { fetchUserProfile } from "@/lib/auth";
 import { Container } from "@/components/layout/Container";
 import { Avatar } from "@/components/layout/Navbar";
+import { useMyAvatar } from "@/hooks/useMyAvatar";
 import ProfileSettingsModal from "@/components/ProfileSettingsModal";
 
 export default function ProfilePage() {
   const { data: session } = useSession();
+  const myAvatar = useMyAvatar();
   const [products, setProducts] = useState<Product[]>([]);
 
   // Profile settings states
@@ -143,18 +144,7 @@ export default function ProfilePage() {
         onClick={() => setIsModalOpen(true)}
         className="flex h-[76px] w-full items-center gap-3 border-b border-[#dedede] px-5 text-left"
       >
-        {session.user?.image ? (
-          <Image
-            src={session.user.image}
-            alt=""
-            width={44}
-            height={44}
-            className="h-11 w-11 rounded-full object-cover"
-            unoptimized
-          />
-        ) : (
-          <Avatar name={displayName} size="md" variant="light" className="h-11 w-11 text-base" />
-        )}
+        <Avatar name={displayName} src={myAvatar} size="md" className="h-11 w-11" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[16px] font-semibold leading-5 text-black">{displayName}</span>
           <span className="block truncate text-[14px] leading-5 text-[#777777]">{session.user?.email}</span>
@@ -213,7 +203,8 @@ export default function ProfilePage() {
             <div className="flex items-center gap-4">
               <div className="relative">
                 <Avatar 
-                  name={storeName.charAt(0).toUpperCase()} 
+                  name={storeName}
+                  src={myAvatar}
                   size="lg"
                   variant="light"
                   className="ring-1 ring-gray-100 rounded-xxl"

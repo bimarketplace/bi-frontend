@@ -8,6 +8,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
     // Menu01Icon,
     Alert01Icon,
+    UserIcon,
     ArrowLeft02Icon,
     Logout01Icon,
     CheckmarkCircle01Icon,
@@ -27,40 +28,40 @@ import {
 import { resendEmail } from "@/lib/auth";
 import { useCart } from "@/context/CartContext";
 import { Container } from './Container';
+import { useMyAvatar } from '@/hooks/useMyAvatar';
 
 // Shared Avatar component
-export const Avatar = ({ name, size = "md", variant = "primary", className = "" }: { name: string, size?: "xs" | "sm" | "md" | "lg" | "xl", variant?: "primary" | "light", className?: string }) => {
-    const getInitials = (name: string) => {
-        if (!name) return "?";
-        return name
-            .trim()
-            .split(/\s+/)
-            .map(word => word[0])
-            .join('')
-            .toUpperCase()
-            .slice(0, 2);
-    };
-
+/** A round profile photo; without one, an outlined user icon. */
+export const Avatar = ({ name, src, size = "md", className = "" }: { name: string, src?: string | null, size?: "xs" | "sm" | "md" | "lg" | "xl", variant?: "primary" | "light", className?: string }) => {
     const sizeClasses = {
-        xs: "w-6 h-6 text-[10px]",
-        sm: "w-8 h-8 text-xs",
-        md: "w-10 h-10 text-sm",
-        lg: "w-16 h-16 text-xl",
-        xl: "w-24 h-24 text-3xl"
+        xs: "w-6 h-6",
+        sm: "w-8 h-8",
+        md: "w-10 h-10",
+        lg: "w-16 h-16",
+        xl: "w-24 h-24"
     };
+    const iconSizes = { xs: 13, sm: 16, md: 20, lg: 30, xl: 44 };
 
-    const variantClasses = {
-        primary: "bg-gradient-to-br from-primary-500 to-primary-700 text-white border-primary-400 font-black shadow-inner",
-        light: "bg-[#f5f5f5] text-zinc-900 border-zinc-100 font-extrabold shadow-sm"
-    };
+    if (src) {
+        return (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+                src={src}
+                alt={name}
+                className={`${sizeClasses[size]} rounded-full object-cover shrink-0 bg-[#f5f5f5] ${className}`}
+            />
+        );
+    }
 
     return (
-        <div className={`${sizeClasses[size]} ${variantClasses[variant]} rounded-full flex items-center justify-center shrink-0 leading-none ${className}`}>
-            {getInitials(name)}
+        <div
+            role="img"
+            aria-label={name || "User"}
+            className={`${sizeClasses[size]} rounded-full flex items-center justify-center shrink-0 border border-[#d4d4d4] bg-white text-black ${className}`}
+        >
+            <UserIcon size={iconSizes[size]} strokeWidth={1.6} />
         </div>
     );
-
-
 };
 
 // Shared Close icon
@@ -111,6 +112,7 @@ export default function Navbar() {
 
     const router = useRouter();
     const pathname = usePathname();
+    const myAvatar = useMyAvatar();
     const searchParams = useSearchParams();
     const [searchQuery, setSearchQuery] = useState(searchParams.get('search') || '');
     const isAuthPage = pathname.startsWith('/auth/') || pathname === '/reset-password';
@@ -391,7 +393,7 @@ export default function Navbar() {
                     <footer className="pt-6 border-t border-zinc-100">
                         {isLoggedIn ? (
                             <div className="flex items-center gap-4">
-                                <Avatar name={user?.name || (user as any)?.username || user?.email || ""} />
+                                <Avatar name={user?.name || (user as any)?.username || user?.email || ""} src={myAvatar} />
                                 <div className="overflow-hidden">
                                     <p className="text-sm font-bold text-zinc-900 truncate">{user?.name || (user as any)?.username || 'User'}</p>
                                     <p className="text-xs text-zinc-500 truncate font-medium">{user?.email}</p>
@@ -432,23 +434,12 @@ export default function Navbar() {
                                     active && (!isProfilePage || !isLoggedIn) ? "bg-[#008000] text-white" : "text-zinc-500"
                                 }`}>
                                     {isProfilePage && label === "Profile" && isLoggedIn ? (
-                                        user?.image ? (
-                                            <Image
-                                                src={user.image}
-                                                alt=""
-                                                width={32}
-                                                height={32}
-                                                className="h-8 w-8 rounded-full border border-[#008000] object-cover p-[1px]"
-                                                unoptimized
-                                            />
-                                        ) : (
-                                            <Avatar
-                                                name={user?.name || user?.email || ""}
-                                                size="sm"
-                                                variant="light"
-                                                className="border border-[#008000]"
-                                            />
-                                        )
+                                        <Avatar
+                                            name={user?.name || user?.email || ""}
+                                            src={myAvatar}
+                                            size="sm"
+                                            className="border border-[#008000]"
+                                        />
                                     ) : (
                                         <Icon size={24} strokeWidth={1.7} />
                                     )}

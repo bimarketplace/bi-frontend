@@ -148,7 +148,7 @@ export default function ChatLayoutClient({ children }: { children: React.ReactNo
                                     href={`/chat/${conv.id}`}
                                     className={`flex items-center gap-4 p-4 border-b border-zinc-50 transition-colors hover:bg-zinc-50 ${isActive ? 'bg-zinc-50 border-l-4 border-l-[#008000]' : 'border-l-4 border-l-transparent'}`}
                                 >
-                                    <Avatar name={otherUser?.username || "User"} size="md" />
+                                    <Avatar name={otherUser?.username || "User"} src={otherUser?.avatar_url} size="md" />
                                     <div className="flex-1 min-w-0">
                                         <div className="flex justify-between items-baseline mb-1">
                                             <h3 className="font-bold text-zinc-900 truncate">{otherUser?.username}</h3>

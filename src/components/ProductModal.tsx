@@ -1,5 +1,6 @@
 "use client";
 
+import { Avatar } from "@/components/layout/Navbar";
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -155,19 +156,7 @@ const ProductModal = ({ product, onClose }: ProductModalProps) => {
         <div className="flex-1 overflow-y-auto overscroll-contain pb-5">
               <div className="flex min-h-[72px] items-center justify-between gap-3 border-b border-zinc-200 px-5 py-3">
                 <span className="flex min-w-0 items-center gap-2.5">
-                  <span className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#008000]/10 text-sm font-bold text-[#008000]">
-                    {product.seller?.avatar_url || product.seller?.avatar ? (
-                      <Image
-                        src={product.seller.avatar_url || product.seller.avatar || ""}
-                        alt=""
-                        fill
-                        unoptimized
-                        className="object-cover"
-                      />
-                    ) : (
-                      product.seller?.username?.charAt(0).toUpperCase() || "S"
-                    )}
-                  </span>
+                  <Avatar name={product.seller?.username || "Seller"} src={product.seller?.avatar_url} size="md" className="h-9 w-9" />
                   <span className="truncate text-sm font-medium text-zinc-900">
                     {product.seller?.username || "Seller"}
                   </span>

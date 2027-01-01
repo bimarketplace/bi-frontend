@@ -117,7 +117,8 @@ export default function VendorStore({ id, initialProducts, categoriesData }: { i
         <div className="w-full">
           <div className="flex items-center gap-4 mb-4">
             <Avatar 
-                name={storeName.charAt(0).toUpperCase()} 
+                name={storeName}
+                src={products[0]?.seller.avatar_url}
                 size="lg"
                 variant="light"
                 className="ring-1 ring-gray-100 rounded-xxl"

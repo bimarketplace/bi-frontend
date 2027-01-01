@@ -1,12 +1,14 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { ArrowDown01Icon, ArrowLeft02Icon, Cancel01Icon, Settings01Icon, WhatsappIcon } from "hugeicons-react";
 import { useSession } from "next-auth/react";
 import toast from "react-hot-toast";
 import { updateProfile } from "@/lib/auth";
 import { apiErrorMessage } from "@/lib/apiError";
 import { fetchStates, fetchLGAs, State, LGA } from "@/lib/locations";
+import { Avatar } from "@/components/layout/Navbar";
+import { announceAvatarChange, useMyAvatar } from "@/hooks/useMyAvatar";
 
 interface ProfileSettingsModalProps {
   initialData: {
@@ -33,6 +35,41 @@ const ProfileSettingsModal = ({ initialData, onClose, onSuccess }: ProfileSettin
   const [isOpening, setIsOpening] = useState(false);
   const { data: session } = useSession();
   const [isUpdating, setIsUpdating] = useState(false);
+  const myAvatar = useMyAvatar();
+  const [isSavingPhoto, setIsSavingPhoto] = useState(false);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+
+  // The photo saves as soon as it is picked, separately from the form below.
+  const savePhoto = async (file: File | null) => {
+    const token = session?.access_token;
+    if (!token) return;
+    if (file && !file.type.startsWith("image/")) {
+      toast.error("Choose an image file.");
+      return;
+    }
+    if (file && file.size > 5 * 1024 * 1024) {
+      toast.error("Choose a photo under 5 MB.");
+      return;
+    }
+    setIsSavingPhoto(true);
+    try {
+      let profile: { avatar_url?: string | null };
+      if (file) {
+        const body = new FormData();
+        body.append("avatar", file);
+        profile = await updateProfile(body, token);
+      } else {
+        profile = await updateProfile({ avatar: null }, token);
+      }
+      announceAvatarChange(profile?.avatar_url || null);
+      toast.success(file ? "Profile photo updated" : "Profile photo removed");
+    } catch (error) {
+      toast.error(apiErrorMessage(error, "Could not save your photo"));
+    } finally {
+      setIsSavingPhoto(false);
+      if (photoInputRef.current) photoInputRef.current.value = "";
+    }
+  };
 
   const [formData, setFormData] = useState({
     first_name: initialData.first_name || '',
@@ -144,6 +181,39 @@ const ProfileSettingsModal = ({ initialData, onClose, onSuccess }: ProfileSettin
         <form onSubmit={handleUpdateProfile} className="flex min-h-0 flex-1 flex-col">
           <div className="flex-1 overflow-y-auto px-5 pb-6 pt-5 sm:px-6 sm:pt-0">
             <section className="border-b border-[#ededed] pb-6">
+              <h4 className="text-[18px] font-semibold text-[#111]">Profile Photo</h4>
+              <div className="mt-4 flex items-center gap-4">
+                <Avatar name="Your profile photo" src={myAvatar} size="lg" />
+                <div className="flex flex-col items-start gap-2">
+                  <input
+                    ref={photoInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => void savePhoto(e.target.files?.[0] ?? null)}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => photoInputRef.current?.click()}
+                    disabled={isSavingPhoto}
+                    className="h-[40px] rounded-full border border-black bg-white px-5 text-[14px] font-semibold text-zinc-950 shadow-[0_2px_0_#000] transition-transform active:translate-y-0.5 disabled:opacity-60"
+                  >
+                    {isSavingPhoto ? "Saving..." : myAvatar ? "Change photo" : "Upload photo"}
+                  </button>
+                  {myAvatar && !isSavingPhoto && (
+                    <button
+                      type="button"
+                      onClick={() => void savePhoto(null)}
+                      className="text-[13px] font-medium text-[#f06a6a]"
+                    >
+                      Remove photo
+                    </button>
+                  )}
+                </div>
+              </div>
+            </section>
+
+            <section className="border-b border-[#ededed] py-6">
               <h4 className="text-[18px] font-semibold text-[#111]">Your Name</h4>
               <div className="mt-4 flex gap-3">
                 <div className="min-w-0 flex-1">

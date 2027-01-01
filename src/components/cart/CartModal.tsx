@@ -1,5 +1,6 @@
 "use client";
 
+import { Avatar } from "@/components/layout/Navbar";
 import React, { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import {
@@ -466,7 +467,7 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
           ) : step === "cart" ? (
             items.map((item) => {
               const seller = item.product.seller;
-              const sellerAvatar = seller?.avatar_url || seller?.avatar;
+              const sellerAvatar = seller?.avatar_url;
               return (
                 <div
                   key={item.product.id}
@@ -495,19 +496,7 @@ const CartModal = ({ onClose }: { onClose: () => void }) => {
                       </button>
                     </div>
                     <div className="flex min-w-0 items-center gap-1.5">
-                      {sellerAvatar ? (
-                        <Image
-                          src={sellerAvatar}
-                          alt=""
-                          width={20}
-                          height={20}
-                          className="h-5 w-5 shrink-0 rounded-full object-cover"
-                        />
-                      ) : (
-                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#e7e7e7] text-[9px] font-semibold text-[#666]">
-                          {seller?.username?.charAt(0).toUpperCase() || "S"}
-                        </span>
-                      )}
+                      <Avatar name={seller?.username || "Seller"} src={sellerAvatar} size="xs" className="h-5 w-5" />
                       <span className="truncate text-[11px] text-[#777]">
                         {seller?.username || "Seller"}
                       </span>
