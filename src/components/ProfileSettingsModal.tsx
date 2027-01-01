@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import { ArrowDown01Icon, ArrowLeft02Icon, Cancel01Icon, Settings01Icon, WhatsappIcon } from "hugeicons-react";
+import { ArrowDown01Icon, ArrowLeft02Icon, Camera01Icon, Cancel01Icon, Settings01Icon, WhatsappIcon } from "hugeicons-react";
 import { useSession } from "next-auth/react";
 import toast from "react-hot-toast";
 import { updateProfile } from "@/lib/auth";
@@ -38,6 +38,7 @@ const ProfileSettingsModal = ({ initialData, onClose, onSuccess }: ProfileSettin
   const myAvatar = useMyAvatar();
   const [isSavingPhoto, setIsSavingPhoto] = useState(false);
   const photoInputRef = useRef<HTMLInputElement>(null);
+  const [photoMenu, setPhotoMenu] = useState<"options" | "preview" | null>(null);
 
   // The photo saves as soon as it is picked, separately from the form below.
   const savePhoto = async (file: File | null) => {
@@ -182,34 +183,29 @@ const ProfileSettingsModal = ({ initialData, onClose, onSuccess }: ProfileSettin
           <div className="flex-1 overflow-y-auto px-5 pb-6 pt-5 sm:px-6 sm:pt-0">
             <section className="border-b border-[#ededed] pb-6">
               <h4 className="text-[18px] font-semibold text-[#111]">Profile Photo</h4>
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => void savePhoto(e.target.files?.[0] ?? null)}
+              />
               <div className="mt-4 flex items-center gap-4">
-                <Avatar name="Your profile photo" src={myAvatar} size="lg" />
-                <div className="flex flex-col items-start gap-2">
-                  <input
-                    ref={photoInputRef}
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => void savePhoto(e.target.files?.[0] ?? null)}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => photoInputRef.current?.click()}
-                    disabled={isSavingPhoto}
-                    className="h-[40px] rounded-full border border-black bg-white px-5 text-[14px] font-semibold text-zinc-950 shadow-[0_2px_0_#000] transition-transform active:translate-y-0.5 disabled:opacity-60"
-                  >
-                    {isSavingPhoto ? "Saving..." : myAvatar ? "Change photo" : "Upload photo"}
-                  </button>
-                  {myAvatar && !isSavingPhoto && (
-                    <button
-                      type="button"
-                      onClick={() => void savePhoto(null)}
-                      className="text-[13px] font-medium text-[#f06a6a]"
-                    >
-                      Remove photo
-                    </button>
-                  )}
-                </div>
+                <button
+                  type="button"
+                  onClick={() => (myAvatar ? setPhotoMenu("options") : photoInputRef.current?.click())}
+                  disabled={isSavingPhoto}
+                  aria-label={myAvatar ? "Profile photo options" : "Upload a profile photo"}
+                  className="relative rounded-full disabled:opacity-60"
+                >
+                  <Avatar name="Your profile photo" src={myAvatar} size="lg" />
+                  <span className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full border border-black bg-[#008000] text-white">
+                    <Camera01Icon size={13} strokeWidth={2} />
+                  </span>
+                </button>
+                <p className="text-[13px] leading-snug text-[#777]">
+                  {isSavingPhoto ? "Saving your photo..." : myAvatar ? "Tap your photo to view or replace it." : "Tap to add a photo buyers and sellers will see."}
+                </p>
               </div>
             </section>
 
@@ -333,6 +329,61 @@ const ProfileSettingsModal = ({ initialData, onClose, onSuccess }: ProfileSettin
           </div>
         </form>
       </div>
+      {photoMenu === "options" && (
+        <div className="fixed inset-0 z-[130] flex items-end justify-center" role="dialog" aria-modal="true" aria-label="Profile photo options">
+          <button type="button" aria-label="Close" onClick={() => setPhotoMenu(null)} className="absolute inset-0 bg-black/40" />
+          <div
+            className="relative w-full max-w-[480px] rounded-t-[28px] bg-white px-5 pt-3 sm:mb-6 sm:rounded-[28px]"
+            style={{ paddingBottom: "calc(20px + env(safe-area-inset-bottom))" }}
+          >
+            <div className="mx-auto mb-5 h-1.5 w-10 rounded-full bg-[#e2e2e2] sm:hidden" />
+            <h2 className="text-center text-[18px] font-semibold text-black">Profile photo</h2>
+            <div className="mt-5 flex flex-col gap-3">
+              <button
+                type="button"
+                onClick={() => setPhotoMenu("preview")}
+                className="h-[52px] w-full rounded-full border border-black bg-white text-[14px] font-semibold text-zinc-950 shadow-[0_3px_0_#000] transition-transform active:translate-y-0.5"
+              >
+                Preview photo
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPhotoMenu(null);
+                  photoInputRef.current?.click();
+                }}
+                className="h-[52px] w-full rounded-full border border-black bg-[#008000] text-[14px] font-semibold text-white shadow-[0_3px_0_#000] transition-transform active:translate-y-0.5"
+              >
+                Replace photo
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPhotoMenu(null);
+                  void savePhoto(null);
+                }}
+                className="py-2 text-[14px] font-medium text-[#f06a6a]"
+              >
+                Remove photo
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {photoMenu === "preview" && myAvatar && (
+        <div className="fixed inset-0 z-[130] flex flex-col bg-black" role="dialog" aria-modal="true" aria-label="Profile photo preview">
+          <div className="flex h-[60px] shrink-0 items-center px-5" style={{ marginTop: "env(safe-area-inset-top)" }}>
+            <button type="button" onClick={() => setPhotoMenu("options")} aria-label="Back" className="text-white">
+              <ArrowLeft02Icon size={20} strokeWidth={1.8} />
+            </button>
+          </div>
+          <div className="flex min-h-0 flex-1 items-center justify-center p-5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={myAvatar} alt="Your profile photo" className="max-h-full max-w-full rounded-[24px] object-contain" />
+          </div>
+        </div>
+      )}
     </div>
   );
 };
