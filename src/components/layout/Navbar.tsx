@@ -212,7 +212,7 @@ export default function Navbar() {
                                 <ArrowLeft02Icon size={18} strokeWidth={1.8} />
                             </button>
                         )}
-                        <Link href="/" aria-label="BI Marketplace home" className={`${isTabPage ? '-ml-4' : 'max-md:ml-0 -ml-4'} flex h-[60px] items-center hover:opacity-80 transition-opacity`}>
+                        <Link href="/" aria-label="BI Marketplace home" className={`${isTabPage ? '' : 'max-md:hidden'} -ml-4 flex h-[60px] items-center hover:opacity-80 transition-opacity`}>
                             <Image
                                 src="/assets/images/bi.png"
                                 alt="BI Marketplace"
@@ -224,7 +224,7 @@ export default function Navbar() {
                         </div>
 
                         {/* Right side actions & Menu Toggle */}
-                        <div className="flex items-center gap-4 sm:gap-2">
+                        <div className={`flex items-center gap-4 sm:gap-2 ${isTabPage ? '' : 'max-md:hidden'}`}>
                                 <div className="flex gap-6 items-center justify-end max-[639px]:w-auto max-[639px]:gap-6">
                                     <button
                                         type="button"

@@ -204,8 +204,14 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
         document.addEventListener("visibilitychange", reconnectNow);
         window.addEventListener("online", reconnectNow);
 
+        // Safety net: order updates also show up within 15 seconds even if the live link misses them.
+        const pollTimer = setInterval(() => {
+            if (document.visibilityState === "visible") catchUpMessages();
+        }, 15000);
+
         return () => {
             isActive = false;
+            clearInterval(pollTimer);
             if (retryTimer) clearTimeout(retryTimer);
             document.removeEventListener("visibilitychange", reconnectNow);
             window.removeEventListener("online", reconnectNow);

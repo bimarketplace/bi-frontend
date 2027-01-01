@@ -8,6 +8,7 @@ import { Toaster } from 'react-hot-toast';
 import { GridProvider } from '@/context/GridContext';
 import { CartProvider } from '@/context/CartContext';
 import PwaNotificationBadge from '@/components/layout/PwaNotificationBadge';
+import OrderUpdatePopup from '@/components/layout/OrderUpdatePopup';
 
 export function Providers({ children }: { children: ReactNode }) {
   useEffect(() => {
@@ -53,6 +54,7 @@ export function Providers({ children }: { children: ReactNode }) {
       refetchOnWindowFocus
     >
       <PwaNotificationBadge />
+      <OrderUpdatePopup />
       <CartProvider>
         <GridProvider>
           {children}
