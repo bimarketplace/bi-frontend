@@ -1,7 +1,7 @@
 "use client";
 
 import { useSession } from "next-auth/react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, type CSSProperties } from "react";
 import { fetchConversations, Conversation } from "@/lib/chat";
 import Link from "next/link";
 import { Avatar } from "@/components/layout/Navbar";
@@ -68,6 +68,28 @@ export default function ChatLayoutClient({ children }: { children: React.ReactNo
 
     // Determine if we are on a mobile view and viewing a specific chat
     const isMobileChatView = pathname !== '/chat' && pathname.startsWith('/chat/');
+
+    // Pin the open chat to the visible screen, so the keyboard cannot scroll the
+    // header away or move the input: the height follows the on-screen area.
+    const [visibleArea, setVisibleArea] = useState<{ top: number; height: number } | null>(null);
+    useEffect(() => {
+        const viewport = window.visualViewport;
+        if (!isMobileChatView || !viewport) return;
+        const update = () => {
+            setVisibleArea({ top: viewport.offsetTop, height: viewport.height });
+            window.scrollTo(0, 0);
+        };
+        update();
+        viewport.addEventListener("resize", update);
+        viewport.addEventListener("scroll", update);
+        return () => {
+            viewport.removeEventListener("resize", update);
+            viewport.removeEventListener("scroll", update);
+        };
+    }, [isMobileChatView]);
+    const chatViewportStyle: CSSProperties = visibleArea
+        ? { position: "fixed", left: 0, right: 0, top: visibleArea.top, height: visibleArea.height }
+        : { position: "fixed", inset: 0 };
     const isMobileConversationList = pathname === '/chat';
     const pageClassName = isMobileChatView
         ? "h-[100dvh] w-full overflow-hidden bg-white"
@@ -81,7 +103,7 @@ export default function ChatLayoutClient({ children }: { children: React.ReactNo
         : "flex-1 flex flex-col w-full h-[calc(100vh-9rem)] max-h-[870px]";
 
     return (
-      <div className={`${pageClassName} flex flex-col`}>
+      <div className={`${pageClassName} flex flex-col`} style={isMobileChatView ? chatViewportStyle : undefined}>
     {isMobileConversationList && (
         <header className="flex h-[60px] shrink-0 items-center justify-center border-b border-[#dedede] text-[20px] font-semibold text-black md:hidden">
             Messages

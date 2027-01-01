@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import toast from "react-hot-toast";
@@ -96,9 +97,19 @@ function OrderTimeline({ order, role }: { order: EscrowOrder; role: OrderRole })
 }
 
 export default function OrdersPage() {
+  return (
+    <Suspense>
+      <OrdersPageContent />
+    </Suspense>
+  );
+}
+
+function OrdersPageContent() {
+  const searchParams = useSearchParams();
   const { data: session, status: sessionStatus } = useSession();
   const accessToken = session?.access_token;
-  const [role, setRole] = useState<OrderRole>("buyer");
+  // Sellers arrive from notifications on /orders?role=seller, which opens Sales.
+  const [role, setRole] = useState<OrderRole>(searchParams.get("role") === "seller" ? "seller" : "buyer");
   const [orders, setOrders] = useState<EscrowOrder[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [actionOrder, setActionOrder] = useState<string | null>(null);

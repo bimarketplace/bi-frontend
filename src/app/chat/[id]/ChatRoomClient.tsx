@@ -430,7 +430,7 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
                     )}
 
                     <form onSubmit={handleSendMessage} className="flex items-center gap-3">
-                        <div className="flex h-9 min-w-0 flex-1 items-center rounded-full border border-zinc-200 bg-white px-3">
+                        <div className="flex h-11 min-w-0 flex-1 items-center rounded-full border border-[#e2e2e2] bg-[#fafafa] px-4 focus-within:border-[#008000]">
                             <input
                                 value={newMessage}
                                 onChange={(e) => setNewMessage(e.target.value)}
@@ -441,14 +441,14 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
                                     }
                                 }}
                                 placeholder="Enter a message"
-                                className="w-full border-0 bg-transparent text-xs text-zinc-900 outline-none placeholder:text-zinc-400"
+                                className="w-full border-0 bg-transparent text-[16px] text-zinc-900 outline-none placeholder:text-zinc-400"
                             />
                         </div>
 
                         <button
                             type="submit"
                             disabled={isSendDisabled}
-                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#008000] text-white transition-colors hover:bg-[#006000] disabled:cursor-not-allowed disabled:opacity-50"
+                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#008000] text-white transition-colors hover:bg-[#006000] disabled:cursor-not-allowed disabled:opacity-50"
                             aria-label="Send message"
                         >
                             <SentIcon size={16} />

@@ -1,9 +1,10 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import { toPng } from "html-to-image";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { ArrowLeft02Icon, Cancel01Icon } from "hugeicons-react";
+import { ArrowLeft02Icon, Cancel01Icon, Download04Icon } from "hugeicons-react";
 import {
   createWalletTopUp,
   getWallet,
@@ -70,6 +71,8 @@ function TransactionDetailsContent({
   transaction: WalletData["transactions"][number];
 }) {
   const [copied, setCopied] = useState(false);
+  const [isSavingReceipt, setIsSavingReceipt] = useState(false);
+  const receiptRef = useRef<HTMLDivElement>(null);
   const isCredit = transaction.direction === "credit";
   const transactionId = `#${transaction.transaction_id}`;
   const rows = [
@@ -100,8 +103,38 @@ function TransactionDetailsContent({
     }
   };
 
+  // Saves the receipt as an image, with the BI header and footer that only show in the file.
+  const downloadReceipt = async () => {
+    if (!receiptRef.current || isSavingReceipt) return;
+    setIsSavingReceipt(true);
+    try {
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const dataUrl = await toPng(receiptRef.current, {
+        backgroundColor: "#ffffff",
+        pixelRatio: 2,
+        filter: (node) => !(node instanceof HTMLElement && node.dataset.receiptHide === "true"),
+      });
+      const link = document.createElement("a");
+      link.href = dataUrl;
+      link.download = `bi-receipt-${transaction.transaction_id}.png`;
+      link.click();
+    } catch (error) {
+      console.error("Could not save the receipt:", error);
+    } finally {
+      setIsSavingReceipt(false);
+    }
+  };
+
   return (
     <>
+    <div ref={receiptRef} className="bg-white">
+      {isSavingReceipt && (
+        <div className="flex items-center justify-between px-5 pt-5">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/assets/images/bi.png" alt="BI Marketplace" className="h-10 w-10 object-contain" />
+          <span className="text-[14px] font-semibold text-[#333]">Transaction Receipt</span>
+        </div>
+      )}
       <div className="flex flex-col items-center pt-[22px]">
         <svg aria-hidden="true" viewBox="0 0 64 64" className="h-[64px] w-[64px]">
           <path
@@ -125,7 +158,7 @@ function TransactionDetailsContent({
         </p>
       </div>
 
-      <section className="mt-[62px] px-5 pb-8">
+      <section className="mt-[62px] px-5 pb-6">
         <h3 className="mb-3 text-[14px] font-semibold text-[#333]">
           Transaction Breakdown
         </h3>
@@ -141,6 +174,7 @@ function TransactionDetailsContent({
                   <span className="truncate">{value}</span>
                   <button
                     type="button"
+                    data-receipt-hide="true"
                     onClick={copyTransactionId}
                     aria-label={copied ? "Transaction ID copied" : "Copy transaction ID"}
                     className="shrink-0 rounded p-1 text-[#343c50] hover:bg-zinc-200"
@@ -163,7 +197,24 @@ function TransactionDetailsContent({
             </div>
           ))}
         </div>
+        {isSavingReceipt && (
+          <p className="mt-6 text-center text-[12px] text-[#888]">
+            BI Marketplace · Payments protected by BI Escrow · bimarketplace.org
+          </p>
+        )}
       </section>
+    </div>
+      <div className="px-5 pb-8">
+        <button
+          type="button"
+          onClick={() => void downloadReceipt()}
+          disabled={isSavingReceipt}
+          className="flex h-[52px] w-full items-center justify-center gap-2 rounded-full border border-black bg-white text-[14px] font-semibold text-zinc-950 shadow-[0_3px_0_#000] transition-transform active:translate-y-0.5 disabled:opacity-60"
+        >
+          <Download04Icon size={18} strokeWidth={1.8} />
+          {isSavingReceipt ? "Saving receipt..." : "Download receipt"}
+        </button>
+      </div>
     </>
   );
 }
