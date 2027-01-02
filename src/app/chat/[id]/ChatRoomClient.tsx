@@ -2,7 +2,7 @@
 
 import { useSession } from "next-auth/react";
 import { useState, useEffect, useRef } from "react";
-import { fetchMessages, fetchConversation, getWebSocketUrl, Message, Conversation, MessageAttachment, messagePreview } from "@/lib/chat";
+import { fetchMessages, fetchMessagesPage, fetchConversation, getWebSocketUrl, Message, Conversation, MessageAttachment, messagePreview } from "@/lib/chat";
 import { ArrowLeft02Icon, ArrowTurnBackwardIcon, Cancel01Icon, PlayIcon, PlusSignIcon, SentIcon } from "hugeicons-react";
 import SwipeToReply from "@/components/chat/SwipeToReply";
 import OrderStepSheet, { hasStepDetails } from "@/components/chat/OrderStepSheet";
@@ -113,6 +113,34 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
     const [highlightedId, setHighlightedId] = useState<number | null>(null);
     const [openStep, setOpenStep] = useState<{ step: string; createdAt: string } | null>(null);
     const [isAttachOpen, setIsAttachOpen] = useState(false);
+    const [olderPageUrl, setOlderPageUrl] = useState<string | null>(null);
+    const [isLoadingOlder, setIsLoadingOlder] = useState(false);
+    const listRef = useRef<HTMLDivElement>(null);
+
+    // Earlier messages go on top without the chat jumping: keep the same spot in view.
+    const loadOlderMessages = async () => {
+        if (!olderPageUrl || !accessToken || isLoadingOlder) return;
+        setIsLoadingOlder(true);
+        const list = listRef.current;
+        const distanceFromBottom = list ? list.scrollHeight - list.scrollTop : 0;
+        try {
+            const page = await fetchMessagesPage(conversationId, accessToken, olderPageUrl);
+            setOlderPageUrl(page.older);
+            setMessages(prev => {
+                const known = new Set(prev.map(m => m.id));
+                return [...page.messages.filter(m => !known.has(m.id)), ...prev].sort(
+                    (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
+                );
+            });
+            requestAnimationFrame(() => {
+                if (list) list.scrollTop = list.scrollHeight - distanceFromBottom;
+            });
+        } catch {
+            toast.error("Could not load earlier messages.");
+        } finally {
+            setIsLoadingOlder(false);
+        }
+    };
     const [picked, setPicked] = useState<PickedMedia[]>([]);
     const [pending, setPending] = useState<PendingMedia[]>([]);
     const [viewing, setViewing] = useState<{ attachment: MessageAttachment; caption: string; title: string } | null>(null);
@@ -126,7 +154,7 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
     const jumpToMessage = (id: number) => {
         const target = messageRefs.current.get(id);
         if (!target) {
-            toast("That message is no longer available.");
+            toast(olderPageUrl ? "That message is further up. Tap Earlier messages to see it." : "That message is no longer available.");
             return;
         }
         target.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -164,9 +192,11 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
 
         Promise.all([
             fetchConversation(conversationId, accessToken),
-            fetchMessages(conversationId, accessToken)
-        ]).then(([convData, msgsData]) => {
+            fetchMessagesPage(conversationId, accessToken)
+        ]).then(([convData, page]) => {
             if (!isActive) return;
+            const msgsData = page.messages;
+            setOlderPageUrl(page.older);
             setConversation(convData);
             const sortedMsgs = [...msgsData].sort(
                 (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
@@ -523,7 +553,19 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
                     />
                 )}
 
-                <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-white p-3">
+                <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-white p-3">
+                    {olderPageUrl && (
+                        <div className="flex justify-center pb-2">
+                            <button
+                                type="button"
+                                onClick={() => void loadOlderMessages()}
+                                disabled={isLoadingOlder}
+                                className="rounded-full border border-[#e2e2e2] bg-[#fafafa] px-4 py-1.5 text-[13px] font-medium text-[#555] disabled:opacity-60"
+                            >
+                                {isLoadingOlder ? "Loading..." : "Earlier messages"}
+                            </button>
+                        </div>
+                    )}
                     {messages.map((msg, index) => {
                         const isSystem = msg.kind === "SYSTEM" || !msg.sender;
                         const isMe = msg.sender?.username === currentUsername;

@@ -101,14 +101,31 @@ export const fetchConversation = async (id: number, token: string): Promise<Conv
     return response.data;
 };
 
-export const fetchMessages = async (conversationId: number, token: string): Promise<Message[]> => {
-    const response = await axios.get(`${getApiUrl()}/api/conversations/${conversationId}/messages/`, {
+/**
+ * One page of a chat, newest messages first. `older` is the link to the page
+ * before it, or null at the start of the chat.
+ */
+export const fetchMessagesPage = async (
+    conversationId: number,
+    token: string,
+    pageUrl?: string | null,
+): Promise<{ messages: Message[]; older: string | null }> => {
+    const url = pageUrl || `${getApiUrl()}/api/conversations/${conversationId}/messages/`;
+    const response = await axios.get(url, {
         headers: {
             'Authorization': `Bearer ${token}`
         }
     });
-    return getListResponse<Message>(response.data);
+    const data = response.data;
+    const older = typeof data === 'object' && data !== null && 'next' in data && typeof data.next === 'string'
+        ? data.next
+        : null;
+    return { messages: getListResponse<Message>(data), older };
 };
+
+/** The newest page of a chat. */
+export const fetchMessages = async (conversationId: number, token: string): Promise<Message[]> =>
+    (await fetchMessagesPage(conversationId, token)).messages;
 
 export const startConversation = async (sellerId: number, productId: number | null, token: string): Promise<Conversation> => {
     const data: { seller_id: number; product_id?: number } = { seller_id: sellerId };
