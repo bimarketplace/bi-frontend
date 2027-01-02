@@ -5,6 +5,7 @@ import { useState, useEffect, useRef } from "react";
 import { fetchMessages, fetchConversation, getWebSocketUrl, Message, Conversation } from "@/lib/chat";
 import { ArrowLeft02Icon, ArrowTurnBackwardIcon, Cancel01Icon, SentIcon } from "hugeicons-react";
 import SwipeToReply from "@/components/chat/SwipeToReply";
+import OrderStepSheet, { hasStepDetails } from "@/components/chat/OrderStepSheet";
 import Link from "next/link";
 import Image from "next/image";
 import MessagePushNotifications from "@/components/chat/MessagePushNotifications";
@@ -82,6 +83,7 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
     const messageRefs = useRef(new Map<number, HTMLDivElement>());
     const [replyingTo, setReplyingTo] = useState<Message | null>(null);
     const [highlightedId, setHighlightedId] = useState<number | null>(null);
+    const [openStep, setOpenStep] = useState<{ step: string; createdAt: string } | null>(null);
 
     const startReply = (message: Message) => {
         setReplyingTo(message);
@@ -189,6 +191,10 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
                             return [...prev, data as Message];
                         });
                         scrollToBottom();
+                    } else if (data.type === "error" && data.code === "not_saved") {
+                        // The server could not save it: give the text back so nothing is lost.
+                        if (typeof data.body === "string") setNewMessage((current) => current || data.body);
+                        toast.error("Message not sent. Please try again.");
                     }
                 } catch (err) {
                     console.error("Failed to parse WS message", err);
@@ -313,18 +319,24 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
                 </header>
 
                 {conversation.order && (
-                    <div className="flex shrink-0 justify-center border-b border-zinc-200 bg-white py-2">
-                        <Link
-                            href="/orders"
-                            aria-label={`Order ${conversation.order.id.slice(0, 8)}: ${conversation.order.status.replace(/_/g, " ")}. View orders.`}
-                            className={`rounded-full px-4 py-1.5 text-[14px] capitalize ${
+                    <div className="flex shrink-0 justify-center bg-white py-2">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                const status = conversation.order!.status;
+                                // Use the time of the chat pill for this step, when there is one.
+                                const stepMessage = [...messages].reverse().find((m) => m.metadata?.to_status === status);
+                                setOpenStep({ step: status, createdAt: stepMessage?.created_at ?? conversation.updated_at });
+                            }}
+                            aria-label={`Order status: ${conversation.order.status.replace(/_/g, " ")}. Tap for details.`}
+                            className={`rounded-full px-3 py-1 text-[13px] capitalize transition-transform active:scale-95 ${
                                 PROBLEM_STATUSES.has(conversation.order.status)
                                     ? "bg-[#fdeeee] text-[#f06a6a]"
                                     : "bg-[#eef7ee] text-[#4caf50]"
                             }`}
                         >
                             {conversation.order.status.replace(/_/g, " ")}
-                        </Link>
+                        </button>
                     </div>
                 )}
 
@@ -365,8 +377,16 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
                 )}
 
                 {openProduct && <ProductModal product={openProduct} onClose={() => setOpenProduct(null)} />}
+                {openStep && (
+                    <OrderStepSheet
+                        step={openStep.step}
+                        createdAt={openStep.createdAt}
+                        role={conversation.order?.role ?? "buyer"}
+                        onClose={() => setOpenStep(null)}
+                    />
+                )}
 
-                <div className="min-h-0 flex-1 overflow-y-auto bg-white p-3">
+                <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-white p-3">
                     {messages.map((msg, index) => {
                         const isSystem = msg.kind === "SYSTEM" || !msg.sender;
                         const isMe = msg.sender?.username === currentUsername;
@@ -385,20 +405,27 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
                                         : msg.metadata?.order_id
                                         ? ORDER_STARTED_LABEL
                                         : undefined;
+                                    const step = msg.metadata?.to_status ?? (msg.metadata?.order_id ? "started" : null);
+                                    const canExplain = Boolean(step && hasStepDetails(step));
+                                    const pillClass = `rounded-full px-3 py-1 text-center text-[13px] leading-snug ${
+                                        status?.problem ? "bg-[#fdeeee] text-[#f06a6a]" : "bg-[#eef7ee] text-[#4caf50]"
+                                    }`;
                                     return (
-                                        <div className="flex flex-col items-center gap-2 py-2">
-                                            <span
-                                                className={`rounded-full px-4 py-2 text-center text-[15px] leading-snug ${
-                                                    status?.problem ? "bg-[#fdeeee] text-[#f06a6a]" : "bg-[#eef7ee] text-[#4caf50]"
-                                                }`}
-                                            >
-                                                {status?.label ?? msg.body}
-                                            </span>
-                                            <div className="flex w-full max-w-[200px] items-center gap-3 text-[10px] font-medium text-zinc-400">
-                                                <span className="h-px flex-1 bg-zinc-200" />
+                                        <div className="flex flex-col items-center gap-1 py-1.5">
+                                            {canExplain ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setOpenStep({ step: step!, createdAt: msg.created_at })}
+                                                    className={`${pillClass} transition-transform active:scale-95`}
+                                                >
+                                                    {status?.label ?? msg.body}
+                                                </button>
+                                            ) : (
+                                                <span className={pillClass}>{status?.label ?? msg.body}</span>
+                                            )}
+                                            <span className="text-[10px] font-medium text-zinc-400">
                                                 {formatMessageTime(msg.created_at)}
-                                                <span className="h-px flex-1 bg-zinc-200" />
-                                            </div>
+                                            </span>
                                         </div>
                                     );
                                 })() : (

@@ -21,6 +21,17 @@ export const metadata: Metadata = {
   description: "Discover BI, the ultimate marketplace for all your products. Shop from a wide range of verified sellers, enjoy secure payments, fast delivery, and top-notch customer support.",
   keywords: ["marketplace", "ecommerce", "shopping", "buy online", "sell online", "BI marketplace", "products"],
   manifest: "/manifest.json",
+  applicationName: "BI Marketplace",
+  appleWebApp: {
+    capable: true,
+    title: "BI",
+    statusBarStyle: "default",
+  },
+  formatDetection: { telephone: false },
+  icons: {
+    icon: "/icon512_rounded.png",
+    apple: "/icon512_rounded.png",
+  },
   openGraph: {
     title: "BI - The Ultimate Marketplace",
     description: "Discover BI, the ultimate marketplace for all your products. Shop from a wide range of verified sellers, enjoy secure payments, fast delivery, and top-notch customer support.",
@@ -47,6 +58,13 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: "#ffffff",
+  width: "device-width",
+  initialScale: 1,
+  // App-like: no pinch or double-tap zoom.
+  maximumScale: 1,
+  userScalable: false,
+  // Lets the app draw under the notch; pages pad with env(safe-area-inset-*).
+  viewportFit: "cover",
 };
 
 export default function RootLayout({

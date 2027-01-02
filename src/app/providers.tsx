@@ -11,6 +11,20 @@ import PwaNotificationBadge from '@/components/layout/PwaNotificationBadge';
 import OrderUpdatePopup from '@/components/layout/OrderUpdatePopup';
 
 export function Providers({ children }: { children: ReactNode }) {
+  // iPhones ignore the "no zoom" setting, so block pinch-zoom here as well.
+  useEffect(() => {
+    const blockGesture = (event: Event) => event.preventDefault();
+    const blockPinch = (event: TouchEvent) => {
+      if (event.touches.length > 1) event.preventDefault();
+    };
+    document.addEventListener('gesturestart', blockGesture);
+    document.addEventListener('touchmove', blockPinch, { passive: false });
+    return () => {
+      document.removeEventListener('gesturestart', blockGesture);
+      document.removeEventListener('touchmove', blockPinch);
+    };
+  }, []);
+
   useEffect(() => {
     if (process.env.NODE_ENV !== 'development' || !('serviceWorker' in navigator)) return;
 

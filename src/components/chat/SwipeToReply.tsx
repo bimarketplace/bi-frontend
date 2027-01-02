@@ -31,7 +31,7 @@ export default function SwipeToReply({
 
   return (
     <div
-      className="relative touch-pan-y"
+      className="relative touch-pan-y overflow-x-hidden"
       onTouchStart={(e) => {
         const touch = e.touches[0];
         start.current = { x: touch.clientX, y: touch.clientY };

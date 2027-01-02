@@ -88,7 +88,9 @@ export const fetchProductsPage = async (url?: string, params?: Record<string, st
 
         try {
             const response = await fetch(endpoint, {
-                next: { revalidate: 0 },
+                // Pages using this are rebuilt in the background at most every 30s,
+                // so opening the app never waits for the product list.
+                next: { revalidate: 30 },
                 signal: controller.signal
             });
             clearTimeout(timeoutId);
@@ -260,7 +262,7 @@ export interface FlashSale {
 export const fetchActiveFlashSales = async (): Promise<FlashSale[]> => {
     try {
         const response = await fetch(`${getApiUrl()}/api/flash-sales/?active_only=true`, {
-            next: { revalidate: 0 }
+            next: { revalidate: 30 }
         });
         if (!response.ok) {
             throw new Error(`Failed to fetch flash sales: ${response.status}`);

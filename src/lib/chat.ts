@@ -51,6 +51,8 @@ export interface Conversation {
         id: string;
         status: string;
         amount_kobo: number;
+        /** Whether the viewer is the buyer or the seller on this order. */
+        role?: "buyer" | "seller";
     } | null;
     last_message?: Message;
     unread_count: number;

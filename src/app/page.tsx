@@ -5,7 +5,7 @@ import { fetchCategories, Category } from "@/lib/categories";
 import Marketplace from "@/components/Marketplace";
 import { Metadata } from "next";
 
-export const revalidate = 60; // Revalidate the page every 60 seconds
+export const revalidate = 30; // Served from a ready copy, refreshed in the background
 
 export const metadata: Metadata = {
   title: "BI - The Ultimate Marketplace",
