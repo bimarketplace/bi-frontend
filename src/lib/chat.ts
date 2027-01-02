@@ -68,6 +68,8 @@ export interface QuotedMessage {
 export interface Conversation {
     id: number;
     participants: User[];
+    /** True while a reported issue is reviewed: nobody can send messages. */
+    evidence_locked?: boolean;
     product?: ProductSummary;
     order?: {
         id: string;

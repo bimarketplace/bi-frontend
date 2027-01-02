@@ -231,6 +231,11 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
                         setPending(prev => prev.map(p => p.key === data.client_id
                             ? { ...p, status: "failed", error: data.message || "Not sent. Tap to retry." }
                             : p));
+                    } else if (data.type === "error" && data.code === "locked") {
+                        // The chat is frozen as evidence: say so and keep what they typed.
+                        if (typeof data.body === "string") setNewMessage((current) => current || data.body);
+                        setConversation((current) => (current ? { ...current, evidence_locked: true } : current));
+                        toast.error("This chat is paused while BI reviews the reported issue.");
                     } else if (data.type === "error" && data.code === "not_saved") {
                         // The server could not save it: give the text back so nothing is lost.
                         if (typeof data.body === "string") setNewMessage((current) => current || data.body);
@@ -404,7 +409,8 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
 
     const otherUser = conversation?.participants.find(p => p.username !== currentUsername) || conversation?.participants[0];
     const socketReady = isWsOpen && wsRef.current?.readyState === 1;
-    const isSendDisabled = !newMessage.trim() || !socketReady;
+    const isLocked = Boolean(conversation?.evidence_locked);
+    const isSendDisabled = !newMessage.trim() || !socketReady || isLocked;
 
     if (!conversation) {
         return (
@@ -733,6 +739,11 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
                         </p>
                     )}
 
+                    {isLocked && (
+                        <p role="status" className="mb-2 rounded-[18px] bg-[#fdeeee] px-4 py-2.5 text-center text-[13px] leading-snug text-[#c24a4a]">
+                            This chat is paused while BI reviews the reported issue. It reopens once the review is done.
+                        </p>
+                    )}
                     {replyingTo && (
                         <div className="mb-2 flex items-center gap-2 rounded-[18px] border border-[#e2e2e2] bg-[#fafafa] py-2 pl-2 pr-1">
                             <div className="min-w-0 flex-1 border-l-4 border-[#008000] pl-3">
@@ -755,7 +766,7 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
                         <button
                             type="button"
                             onClick={() => setIsAttachOpen(true)}
-                            disabled={!socketReady}
+                            disabled={!socketReady || isLocked}
                             aria-label="Send a photo or video"
                             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#e2e2e2] bg-white text-black transition-colors active:bg-zinc-100 disabled:opacity-50"
                         >
@@ -776,7 +787,8 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
                                         handleSendMessage(e);
                                     }
                                 }}
-                                placeholder="Enter a message"
+                                placeholder={isLocked ? "Chat paused during review" : "Enter a message"}
+                                disabled={isLocked}
                                 className="w-full border-0 bg-transparent text-[16px] text-zinc-900 outline-none placeholder:text-zinc-400"
                             />
                         </div>
