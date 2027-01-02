@@ -2,10 +2,21 @@
 
 import { useSession } from "next-auth/react";
 import { useState, useEffect, useRef } from "react";
-import { fetchMessages, fetchConversation, getWebSocketUrl, Message, Conversation } from "@/lib/chat";
-import { ArrowLeft02Icon, ArrowTurnBackwardIcon, Cancel01Icon, SentIcon } from "hugeicons-react";
+import { fetchMessages, fetchConversation, getWebSocketUrl, Message, Conversation, MessageAttachment, messagePreview } from "@/lib/chat";
+import { ArrowLeft02Icon, ArrowTurnBackwardIcon, Cancel01Icon, PlayIcon, PlusSignIcon, SentIcon } from "hugeicons-react";
 import SwipeToReply from "@/components/chat/SwipeToReply";
 import OrderStepSheet, { hasStepDetails } from "@/components/chat/OrderStepSheet";
+import AttachSheet from "@/components/chat/AttachSheet";
+import MediaComposer from "@/components/chat/MediaComposer";
+import MediaViewer from "@/components/chat/MediaViewer";
+import {
+    MAX_ITEMS_PER_SEND,
+    formatDuration,
+    prepareMedia,
+    uploadChatMedia,
+    type PickedMedia,
+    type UploadedMedia,
+} from "@/lib/chatMedia";
 import Link from "next/link";
 import Image from "next/image";
 import MessagePushNotifications from "@/components/chat/MessagePushNotifications";
@@ -51,6 +62,23 @@ const PROBLEM_STATUSES = new Set(
 // The first message of an order chat, sent before any status change.
 const ORDER_STARTED_LABEL: { label: string; problem?: boolean } = { label: "Awaiting confirmation" };
 
+// A photo or video on its way: shown in the chat while it uploads.
+interface PendingMedia {
+    key: string;
+    item: PickedMedia;
+    progress: number;
+    status: "uploading" | "sending" | "failed";
+    error?: string;
+    uploaded?: UploadedMedia;
+    replyToId: number | null;
+}
+
+// Keeps photos and videos in their own shape, within a phone-sized box.
+const mediaBoxStyle = (width?: number | null, height?: number | null) => {
+    const ratio = width && height ? height / width : 0.75;
+    return { width: 240, height: Math.round(Math.min(320, Math.max(150, 240 * ratio))) };
+};
+
 const formatMessageTime = (createdAt: string) =>
     new Date(createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
@@ -84,6 +112,10 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
     const [replyingTo, setReplyingTo] = useState<Message | null>(null);
     const [highlightedId, setHighlightedId] = useState<number | null>(null);
     const [openStep, setOpenStep] = useState<{ step: string; createdAt: string } | null>(null);
+    const [isAttachOpen, setIsAttachOpen] = useState(false);
+    const [picked, setPicked] = useState<PickedMedia[]>([]);
+    const [pending, setPending] = useState<PendingMedia[]>([]);
+    const [viewing, setViewing] = useState<{ attachment: MessageAttachment; caption: string; title: string } | null>(null);
 
     const startReply = (message: Message) => {
         setReplyingTo(message);
@@ -186,11 +218,19 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
                 try {
                     const data = JSON.parse(event.data);
                     if (data.type === "message") {
+                        if (typeof data.client_id === "string") {
+                            setPending(prev => prev.filter(p => p.key !== data.client_id));
+                        }
                         setMessages(prev => {
                             if (prev.some(m => m.id === data.id)) return prev;
                             return [...prev, data as Message];
                         });
                         scrollToBottom();
+                    } else if (data.type === "error" && typeof data.client_id === "string" && data.client_id) {
+                        // A photo or video was refused or not saved: keep it on screen to retry.
+                        setPending(prev => prev.map(p => p.key === data.client_id
+                            ? { ...p, status: "failed", error: data.message || "Not sent. Tap to retry." }
+                            : p));
                     } else if (data.type === "error" && data.code === "not_saved") {
                         // The server could not save it: give the text back so nothing is lost.
                         if (typeof data.body === "string") setNewMessage((current) => current || data.body);
@@ -262,6 +302,77 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
             console.error("Failed to send chat message", error);
             setConnectionError("Could not send your message. Please try again.");
         }
+    };
+
+    const pickFiles = async (files: File[]) => {
+        setIsAttachOpen(false);
+        if (files.length > MAX_ITEMS_PER_SEND) {
+            toast.error(`You can send up to ${MAX_ITEMS_PER_SEND} at a time.`);
+        }
+        const ready: PickedMedia[] = [];
+        for (const file of files.slice(0, MAX_ITEMS_PER_SEND)) {
+            try {
+                ready.push(await prepareMedia(file));
+            } catch (error) {
+                toast.error(error instanceof Error ? error.message : "That file cannot be sent.");
+            }
+        }
+        if (ready.length > 0) setPicked(ready);
+    };
+
+    const updatePending = (key: string, change: Partial<PendingMedia>) =>
+        setPending(prev => prev.map(p => (p.key === key ? { ...p, ...change } : p)));
+
+    const deliverMedia = async (entry: PendingMedia) => {
+        if (!accessToken) return;
+        let uploaded = entry.uploaded;
+        try {
+            if (!uploaded) {
+                updatePending(entry.key, { status: "uploading", progress: 0, error: undefined });
+                uploaded = await uploadChatMedia(entry.item, conversationId, accessToken, (progress) =>
+                    updatePending(entry.key, { progress }));
+                updatePending(entry.key, { uploaded });
+            }
+            const socket = wsRef.current;
+            if (!socket || socket.readyState !== 1) throw new Error("Not sent. Tap to retry.");
+            updatePending(entry.key, { status: "sending", progress: 1 });
+            socket.send(JSON.stringify({
+                body: entry.item.caption.trim(),
+                attachment: uploaded,
+                reply_to: entry.replyToId,
+                client_id: entry.key,
+            }));
+        } catch (error) {
+            updatePending(entry.key, {
+                status: "failed",
+                error: error instanceof Error ? error.message : "Not sent. Tap to retry.",
+            });
+        }
+    };
+
+    const sendPicked = () => {
+        const entries: PendingMedia[] = picked.map((item, index) => ({
+            key: item.key,
+            item,
+            progress: 0,
+            status: "uploading",
+            // A reply applies to the first item only, like WhatsApp.
+            replyToId: index === 0 ? replyingTo?.id ?? null : null,
+        }));
+        setPicked([]);
+        setReplyingTo(null);
+        setPending(prev => [...prev, ...entries]);
+        scrollToBottom();
+        // One at a time keeps the order and spares mobile data.
+        void entries.reduce((chain, entry) => chain.then(() => deliverMedia(entry)), Promise.resolve());
+    };
+
+    const discardPending = (key: string) => {
+        setPending(prev => {
+            const entry = prev.find(p => p.key === key);
+            if (entry) URL.revokeObjectURL(entry.item.previewUrl);
+            return prev.filter(p => p.key !== key);
+        });
     };
 
     const handleSendMessage = (e: React.FormEvent) => {
@@ -377,6 +488,26 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
                 )}
 
                 {openProduct && <ProductModal product={openProduct} onClose={() => setOpenProduct(null)} />}
+                {isAttachOpen && <AttachSheet onPick={(files) => void pickFiles(files)} onClose={() => setIsAttachOpen(false)} />}
+                {picked.length > 0 && (
+                    <MediaComposer
+                        items={picked}
+                        onChange={setPicked}
+                        onSend={sendPicked}
+                        onClose={() => {
+                            picked.forEach((item) => URL.revokeObjectURL(item.previewUrl));
+                            setPicked([]);
+                        }}
+                    />
+                )}
+                {viewing && (
+                    <MediaViewer
+                        attachment={viewing.attachment}
+                        caption={viewing.caption}
+                        title={viewing.title}
+                        onClose={() => setViewing(null)}
+                    />
+                )}
                 {openStep && (
                     <OrderStepSheet
                         step={openStep.step}
@@ -439,7 +570,9 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
                                 >
                                     <div className={`flex max-w-[80%] flex-col ${isMe ? 'items-end' : 'items-start'}`}>
                                         <div
-                                            className={`inline-block rounded-[28px] px-4 py-3 text-[15px] leading-snug ${
+                                            className={`inline-block text-[15px] leading-snug ${
+                                                msg.attachment ? 'rounded-[22px] p-1.5' : 'rounded-[28px] px-4 py-3'
+                                            } ${
                                                 isMe
                                                     ? 'bg-[#dfe6df] text-zinc-900 rounded-br-lg'
                                                     : 'bg-[#16a34a] text-white rounded-bl-lg'
@@ -456,12 +589,52 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
                                                     <span className={`block text-[12px] font-semibold ${isMe ? 'text-[#008000]' : 'text-white'}`}>
                                                         {msg.reply_to.sender_username === currentUsername ? "You" : msg.reply_to.sender_username || "BI Marketplace"}
                                                     </span>
-                                                    <span className={`line-clamp-2 text-[13px] ${isMe ? 'text-zinc-600' : 'text-white/85'}`}>
-                                                        {msg.reply_to.body}
+                                                    <span className="flex items-start gap-2">
+                                                        <span className={`line-clamp-2 min-w-0 flex-1 text-[13px] ${isMe ? 'text-zinc-600' : 'text-white/85'}`}>
+                                                            {msg.reply_to.attachment_type
+                                                                ? `${msg.reply_to.attachment_type === "video" ? "🎥 Video" : "📷 Photo"}${msg.reply_to.body ? `: ${msg.reply_to.body}` : ""}`
+                                                                : msg.reply_to.body}
+                                                        </span>
+                                                        {msg.reply_to.thumbnail_url && (
+                                                            // eslint-disable-next-line @next/next/no-img-element
+                                                            <img src={msg.reply_to.thumbnail_url} alt="" className="h-9 w-9 shrink-0 rounded-[6px] object-cover" />
+                                                        )}
                                                     </span>
                                                 </button>
                                             )}
-                                            <span className="whitespace-pre-wrap break-words">{msg.body}</span>
+                                            {msg.attachment && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setViewing({
+                                                        attachment: msg.attachment!,
+                                                        caption: msg.body,
+                                                        title: isMe ? "You" : msg.sender?.username || "Photo",
+                                                    })}
+                                                    className="relative block overflow-hidden rounded-[16px] bg-black/10"
+                                                    style={mediaBoxStyle(msg.attachment.width, msg.attachment.height)}
+                                                    aria-label={msg.attachment.type === "video" ? "Play video" : "Open photo"}
+                                                >
+                                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                                    <img src={msg.attachment.thumbnail_url} alt="" loading="lazy" className="h-full w-full object-cover" />
+                                                    {msg.attachment.type === "video" && (
+                                                        <>
+                                                            <span className="absolute inset-0 flex items-center justify-center">
+                                                                <span className="flex h-12 w-12 items-center justify-center rounded-full bg-black/50 text-white">
+                                                                    <PlayIcon size={22} />
+                                                                </span>
+                                                            </span>
+                                                            {msg.attachment.duration ? (
+                                                                <span className="absolute bottom-2 left-2 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-medium text-white">
+                                                                    {formatDuration(msg.attachment.duration)}
+                                                                </span>
+                                                            ) : null}
+                                                        </>
+                                                    )}
+                                                </button>
+                                            )}
+                                            {msg.body && (
+                                                <span className={`block whitespace-pre-wrap break-words ${msg.attachment ? 'max-w-[240px] px-2.5 pb-1.5 pt-2' : ''}`}>{msg.body}</span>
+                                            )}
                                         </div>
                                         <div className={`mt-1 text-[10px] font-medium text-zinc-500 ${isMe ? 'text-right' : 'text-left'}`}>
                                             {formatMessageTime(msg.created_at)}
@@ -481,6 +654,55 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
                             </div>
                         );
                     })}
+                    {pending.map((entry) => (
+                        <div key={entry.key} className="flex justify-end py-1">
+                            <div className="max-w-[80%] rounded-[22px] rounded-br-lg bg-[#dfe6df] p-1.5 text-[15px] leading-snug text-zinc-900">
+                                <div className="relative overflow-hidden rounded-[16px] bg-black/10" style={{ width: 240, height: 240 }}>
+                                    {entry.item.type === "image" ? (
+                                        // eslint-disable-next-line @next/next/no-img-element
+                                        <img src={entry.item.previewUrl} alt="" className="h-full w-full object-cover" />
+                                    ) : (
+                                        <video src={entry.item.previewUrl} muted playsInline preload="metadata" className="h-full w-full object-cover" />
+                                    )}
+                                    <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/35 text-white">
+                                        {entry.status === "failed" ? (
+                                            <>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => void deliverMedia(entry)}
+                                                    className="rounded-full border border-white bg-black/40 px-4 py-2 text-[13px] font-semibold"
+                                                >
+                                                    Retry
+                                                </button>
+                                                <span className="px-3 text-center text-[12px]">{entry.error}</span>
+                                                <button type="button" onClick={() => discardPending(entry.key)} className="text-[12px] underline">
+                                                    Remove
+                                                </button>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <span
+                                                    className="h-12 w-12 rounded-full"
+                                                    style={{
+                                                        background: `conic-gradient(#ffffff ${Math.round(entry.progress * 360)}deg, rgba(255,255,255,0.25) 0deg)`,
+                                                        WebkitMask: "radial-gradient(circle, transparent 17px, #000 18px)",
+                                                        mask: "radial-gradient(circle, transparent 17px, #000 18px)",
+                                                    }}
+                                                    aria-hidden="true"
+                                                />
+                                                <span className="text-[12px] font-medium">
+                                                    {entry.status === "sending" ? "Sending..." : `Uploading ${Math.round(entry.progress * 100)}%`}
+                                                </span>
+                                            </>
+                                        )}
+                                    </span>
+                                </div>
+                                {entry.item.caption.trim() && (
+                                    <span className="block max-w-[240px] whitespace-pre-wrap break-words px-2.5 pb-1.5 pt-2">{entry.item.caption.trim()}</span>
+                                )}
+                            </div>
+                        </div>
+                    ))}
                     <div ref={messagesEndRef} />
                 </div>
 
@@ -517,7 +739,7 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
                                 <p className="text-[12px] font-semibold text-[#008000]">
                                     {replyingTo.sender?.username === currentUsername ? "Replying to yourself" : `Replying to ${replyingTo.sender?.username || "message"}`}
                                 </p>
-                                <p className="truncate text-[13px] text-[#555]">{replyingTo.body}</p>
+                                <p className="truncate text-[13px] text-[#555]">{messagePreview(replyingTo)}</p>
                             </div>
                             <button
                                 type="button"
@@ -529,7 +751,16 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
                             </button>
                         </div>
                     )}
-                    <form onSubmit={handleSendMessage} className="flex items-center gap-3">
+                    <form onSubmit={handleSendMessage} className="flex items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={() => setIsAttachOpen(true)}
+                            disabled={!socketReady}
+                            aria-label="Send a photo or video"
+                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#e2e2e2] bg-white text-black transition-colors active:bg-zinc-100 disabled:opacity-50"
+                        >
+                            <PlusSignIcon size={20} strokeWidth={1.8} />
+                        </button>
                         <div className="flex h-11 min-w-0 flex-1 items-center rounded-full border border-[#e2e2e2] bg-[#fafafa] px-4 focus-within:border-[#008000]">
                             <input
                                 ref={inputRef}

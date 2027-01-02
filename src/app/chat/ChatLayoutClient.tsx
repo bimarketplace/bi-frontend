@@ -2,7 +2,7 @@
 
 import { useSession } from "next-auth/react";
 import { useState, useEffect, type CSSProperties } from "react";
-import { fetchConversations, Conversation } from "@/lib/chat";
+import { fetchConversations, Conversation, messagePreview } from "@/lib/chat";
 import Link from "next/link";
 import { Avatar } from "@/components/layout/Navbar";
 import { usePathname } from "next/navigation";
@@ -162,9 +162,9 @@ export default function ChatLayoutClient({ children }: { children: React.ReactNo
                                             <p className={`text-sm truncate font-medium ${conv.unread_count > 0 ? 'text-zinc-900 font-bold' : 'text-zinc-500'}`}>
                                                 {conv.last_message
                                                     ? (conv.last_message.sender?.username === currentUsername
-                                                        ? `You: ${conv.last_message.body}`
+                                                        ? `You: ${messagePreview(conv.last_message)}`
                                                         : conv.last_message.sender
-                                                            ? conv.last_message.body
+                                                            ? messagePreview(conv.last_message)
                                                             : `Transaction: ${conv.last_message.body}`)
                                                     : (conv.order
                                                         ? `Order - ${conv.order.status.replace(/_/g, " ")}`

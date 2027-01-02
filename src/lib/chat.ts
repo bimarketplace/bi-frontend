@@ -34,13 +34,35 @@ export interface Message {
     metadata?: { order_id?: string; from_status?: string; to_status?: string } | null;
     /** The message this one replies to, as a short copy for the quote box. */
     reply_to?: QuotedMessage | null;
+    /** A photo or short video; `body` is then its caption. */
+    attachment?: MessageAttachment | null;
+    /** Only on the sender's copy of a live message: matches its "sending" placeholder. */
+    client_id?: string;
 }
+
+export interface MessageAttachment {
+    type: "image" | "video";
+    url: string;
+    thumbnail_url: string;
+    width?: number | null;
+    height?: number | null;
+    duration?: number | null;
+}
+
+/** How a message reads in one line: "📷 Photo", "🎥 Video: caption", or the text. */
+export const messagePreview = (message: Pick<Message, "body" | "attachment">) => {
+    if (!message.attachment) return message.body;
+    const label = message.attachment.type === "video" ? "🎥 Video" : "📷 Photo";
+    return message.body ? `${label}: ${message.body}` : label;
+};
 
 export interface QuotedMessage {
     id: number;
     body: string;
     kind: Message["kind"];
     sender_username: string | null;
+    attachment_type?: "image" | "video" | null;
+    thumbnail_url?: string | null;
 }
 
 export interface Conversation {
