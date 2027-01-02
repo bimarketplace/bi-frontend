@@ -32,6 +32,15 @@ export interface Message {
     created_at: string;
     /** Order status changes carry `to_status`, used to show a short label. */
     metadata?: { order_id?: string; from_status?: string; to_status?: string } | null;
+    /** The message this one replies to, as a short copy for the quote box. */
+    reply_to?: QuotedMessage | null;
+}
+
+export interface QuotedMessage {
+    id: number;
+    body: string;
+    kind: Message["kind"];
+    sender_username: string | null;
 }
 
 export interface Conversation {

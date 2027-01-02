@@ -3,7 +3,8 @@
 import { useSession } from "next-auth/react";
 import { useState, useEffect, useRef } from "react";
 import { fetchMessages, fetchConversation, getWebSocketUrl, Message, Conversation } from "@/lib/chat";
-import { ArrowLeft02Icon, SentIcon } from "hugeicons-react";
+import { ArrowLeft02Icon, ArrowTurnBackwardIcon, Cancel01Icon, SentIcon } from "hugeicons-react";
+import SwipeToReply from "@/components/chat/SwipeToReply";
 import Link from "next/link";
 import Image from "next/image";
 import MessagePushNotifications from "@/components/chat/MessagePushNotifications";
@@ -77,6 +78,27 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
     const [connectionError, setConnectionError] = useState("");
     const [isWsOpen, setIsWsOpen] = useState(false);
     const messagesEndRef = useRef<HTMLDivElement>(null);
+    const inputRef = useRef<HTMLInputElement>(null);
+    const messageRefs = useRef(new Map<number, HTMLDivElement>());
+    const [replyingTo, setReplyingTo] = useState<Message | null>(null);
+    const [highlightedId, setHighlightedId] = useState<number | null>(null);
+
+    const startReply = (message: Message) => {
+        setReplyingTo(message);
+        inputRef.current?.focus();
+    };
+
+    // Tapping a quote scrolls to the original message and flashes it.
+    const jumpToMessage = (id: number) => {
+        const target = messageRefs.current.get(id);
+        if (!target) {
+            toast("That message is no longer available.");
+            return;
+        }
+        target.scrollIntoView({ behavior: "smooth", block: "center" });
+        setHighlightedId(id);
+        window.setTimeout(() => setHighlightedId((current) => (current === id ? null : current)), 1500);
+    };
     const wsRef = useRef<WebSocket | null>(null);
 
     const user = session?.user;
@@ -227,8 +249,9 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
         if (!trimmedBody || !socket || socket.readyState !== 1) return;
 
         try {
-            socket.send(JSON.stringify({ body: trimmedBody }));
+            socket.send(JSON.stringify({ body: trimmedBody, reply_to: replyingTo?.id ?? null }));
             setNewMessage("");
+            setReplyingTo(null);
         } catch (error) {
             console.error("Failed to send chat message", error);
             setConnectionError("Could not send your message. Please try again.");
@@ -379,8 +402,15 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
                                         </div>
                                     );
                                 })() : (
-                                <div className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
-                                    <div className={`max-w-[80%] ${isMe ? 'items-end' : 'items-start'}`}>
+                                <SwipeToReply onReply={() => startReply(msg)}>
+                                <div
+                                    ref={(node) => {
+                                        if (node) messageRefs.current.set(msg.id, node);
+                                        else messageRefs.current.delete(msg.id);
+                                    }}
+                                    className={`group flex items-center gap-1 rounded-2xl transition-colors duration-500 ${isMe ? 'flex-row-reverse' : ''} ${highlightedId === msg.id ? 'bg-[#008000]/10' : ''}`}
+                                >
+                                    <div className={`flex max-w-[80%] flex-col ${isMe ? 'items-end' : 'items-start'}`}>
                                         <div
                                             className={`inline-block rounded-[28px] px-4 py-3 text-[15px] leading-snug ${
                                                 isMe
@@ -388,13 +418,38 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
                                                     : 'bg-[#16a34a] text-white rounded-bl-lg'
                                             }`}
                                         >
-                                            {msg.body}
+                                            {msg.reply_to && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => jumpToMessage(msg.reply_to!.id)}
+                                                    className={`mb-2 block w-full min-w-[140px] overflow-hidden rounded-[14px] border-l-4 px-3 py-2 text-left ${
+                                                        isMe ? 'border-[#008000] bg-black/5' : 'border-white bg-black/15'
+                                                    }`}
+                                                >
+                                                    <span className={`block text-[12px] font-semibold ${isMe ? 'text-[#008000]' : 'text-white'}`}>
+                                                        {msg.reply_to.sender_username === currentUsername ? "You" : msg.reply_to.sender_username || "BI Marketplace"}
+                                                    </span>
+                                                    <span className={`line-clamp-2 text-[13px] ${isMe ? 'text-zinc-600' : 'text-white/85'}`}>
+                                                        {msg.reply_to.body}
+                                                    </span>
+                                                </button>
+                                            )}
+                                            <span className="whitespace-pre-wrap break-words">{msg.body}</span>
                                         </div>
                                         <div className={`mt-1 text-[10px] font-medium text-zinc-500 ${isMe ? 'text-right' : 'text-left'}`}>
                                             {formatMessageTime(msg.created_at)}
                                         </div>
                                     </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => startReply(msg)}
+                                        aria-label="Reply"
+                                        className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-full text-zinc-500 hover:bg-zinc-100 md:group-hover:flex"
+                                    >
+                                        <ArrowTurnBackwardIcon size={16} strokeWidth={1.8} />
+                                    </button>
                                 </div>
+                                </SwipeToReply>
                                 )}
                             </div>
                         );
@@ -429,12 +484,35 @@ export default function ChatRoomClient({ conversationId }: { conversationId: num
                         </p>
                     )}
 
+                    {replyingTo && (
+                        <div className="mb-2 flex items-center gap-2 rounded-[18px] border border-[#e2e2e2] bg-[#fafafa] py-2 pl-2 pr-1">
+                            <div className="min-w-0 flex-1 border-l-4 border-[#008000] pl-3">
+                                <p className="text-[12px] font-semibold text-[#008000]">
+                                    {replyingTo.sender?.username === currentUsername ? "Replying to yourself" : `Replying to ${replyingTo.sender?.username || "message"}`}
+                                </p>
+                                <p className="truncate text-[13px] text-[#555]">{replyingTo.body}</p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setReplyingTo(null)}
+                                aria-label="Cancel reply"
+                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#777] hover:bg-zinc-200"
+                            >
+                                <Cancel01Icon size={16} strokeWidth={1.8} />
+                            </button>
+                        </div>
+                    )}
                     <form onSubmit={handleSendMessage} className="flex items-center gap-3">
                         <div className="flex h-11 min-w-0 flex-1 items-center rounded-full border border-[#e2e2e2] bg-[#fafafa] px-4 focus-within:border-[#008000]">
                             <input
+                                ref={inputRef}
                                 value={newMessage}
                                 onChange={(e) => setNewMessage(e.target.value)}
                                 onKeyDown={(e) => {
+                                    if (e.key === 'Escape' && replyingTo) {
+                                        setReplyingTo(null);
+                                        return;
+                                    }
                                     if (e.key === 'Enter') {
                                         e.preventDefault();
                                         handleSendMessage(e);
